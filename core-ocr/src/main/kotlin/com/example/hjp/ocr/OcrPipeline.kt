@@ -45,17 +45,11 @@ class OcrPipeline(assets: OcrAssets) : AutoCloseable {
     private val rec: OrtSession
     private val charset: List<String>
 
-    /**
-     * 글줄 위아래를 바로잡는 단계. 모델이 없으면 null 이고 그대로 인식한다.
-     *
-     * 참조 구현의 [5] textline_orientation 에 해당한다 — 원근 보정 **뒤**, 인식 **앞**.
-     * 이 자리인 이유: 크롭이 이미 가로로 누운 뒤라야 분류기가 학습된 모양(160x80)과 맞고,
-     * 인식기에 넣기 전이라야 뒤집힘을 고칠 수 있다.
-     */
+    /** Required compatibility asset. Original Android recognition does not apply this extra stage. */
     private val textLineOrientation: TextLineOrientation?
 
-    /** 진단용. 이 단계가 실제로 켜져 있는지 화면·로그가 물어볼 수 있어야 한다. */
-    val textLineOrientationEnabled: Boolean get() = textLineOrientation != null
+    /** Artifact load status, deliberately not a claim that an extra inference stage is enabled. */
+    val textLineOrientationModelLoaded: Boolean get() = textLineOrientation != null
 
     init {
         val opened = mutableListOf<AutoCloseable>()
@@ -67,8 +61,9 @@ class OcrPipeline(assets: OcrAssets) : AutoCloseable {
             } finally {
                 opts.close()
             }
-            // 없으면 null 이고 그 단계만 빠진다 — 모델 파일이 배치되지 않아도 촬영은 돌아야 한다.
+            // Keep the required artifact load gate, but do not inject a non-upstream inference stage.
             textLineOrientation = TextLineOrientation.createOrNull(env, assets)?.also { opened.add(it) }
+                ?: error("Required OCR orientation model could not be loaded")
             charset = buildList {
                 add("<blank>")
                 val dict = assets.text("korean_dict.txt")
@@ -201,8 +196,7 @@ class OcrPipeline(assets: OcrAssets) : AutoCloseable {
         val regions = ArrayList<Region>()
         for ((box, detScore) in results) {
             val crop = cropQuad(bgr, box) ?: continue
-            // 뒤집힌 글줄을 바로 세운다. 검출기는 사각형만 주고 위아래는 알려주지 않는다.
-            textLineOrientation?.upright(crop)
+            // Exact upstream Android path: cropQuad -> recognize (no extra 0/180 classifier).
             val (text, recScore) = recognize(crop)
             crop.release()
             if (text.isEmpty()) continue
@@ -250,38 +244,20 @@ class OcrPipeline(assets: OcrAssets) : AutoCloseable {
 
     /** Perspective-rectify quad; rotate 90 if tall (ocr.py _crop_quad). */
     private fun cropQuad(img: Mat, box: Array<Point>): Mat? {
-        val w = max(
-            hypot(box[0].x - box[1].x, box[0].y - box[1].y),
-            hypot(box[2].x - box[3].x, box[2].y - box[3].y)
-        ).toInt()
-        val h = max(
-            hypot(box[0].x - box[3].x, box[0].y - box[3].y),
-            hypot(box[1].x - box[2].x, box[1].y - box[2].y)
-        ).toInt()
+        val w = max(hypot(box[0].x - box[1].x, box[0].y - box[1].y),
+                    hypot(box[2].x - box[3].x, box[2].y - box[3].y)).toInt()
+        val h = max(hypot(box[0].x - box[3].x, box[0].y - box[3].y),
+                    hypot(box[1].x - box[2].x, box[1].y - box[2].y)).toInt()
         if (w <= 1 || h <= 1) return null
         val src = MatOfPoint2f(*box)
-        val dst = MatOfPoint2f(
-            Point(0.0, 0.0), Point(w.toDouble(), 0.0),
-            Point(w.toDouble(), h.toDouble()), Point(0.0, h.toDouble())
-        )
+        val dst = MatOfPoint2f(Point(0.0, 0.0), Point(w.toDouble(), 0.0),
+            Point(w.toDouble(), h.toDouble()), Point(0.0, h.toDouble()))
         val m = Imgproc.getPerspectiveTransform(src, dst)
         val crop = Mat()
-        // PaddleX 와 같은 플래그다. 기본값(BORDER_CONSTANT/INTER_LINEAR)이면 글자가 잘린
-        // 가장자리에 검은 테두리가 생기고 확대가 거칠어져, 작은 글씨에서 인식이 흔들린다.
-        Imgproc.warpPerspective(
-            img, crop, m, Size(w.toDouble(), h.toDouble()),
-            Imgproc.INTER_CUBIC, Core.BORDER_REPLICATE,
-        )
+        Imgproc.warpPerspective(img, crop, m, Size(w.toDouble(), h.toDouble()))
         m.release()
         if (h > w * 1.5) {
-            // **반시계** 방향이다. 원본(ocr.py `_crop_quad`)이 PaddleX 의 `np.rot90` 과 맞추려고
-            // 그렇게 했는데, 이식본은 시계 방향으로 돌고 있었다 — 세로로 쓴 글줄이 180도 뒤집힌
-            // 채로 인식기에 들어간다.
-            //
-            // 원본에서는 이 선택이 덜 중요했다. 뒤에 텍스트라인 방향 분류기가 0/180 을 바로잡기
-            // 때문이다. 우리는 그 분류기가 없으므로(assets 에 모델이 없다) 여기서 고른 방향이
-            // 곧 결과다. 맞추는 편이 낫다.
-            Core.rotate(crop, crop, Core.ROTATE_90_COUNTERCLOCKWISE)
+            Core.rotate(crop, crop, Core.ROTATE_90_CLOCKWISE)
         }
         return crop
     }
