@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.hjp.tool.contact.BusinessCardRecord
 import com.example.hjp.DebugImage
+import com.example.hjp.BuildConfig
 import com.example.hjp.ocr.AndroidOcr
 import com.example.hjp.ocr.OcrImageLoader
 import com.example.hjp.ocr.CardParser
@@ -95,11 +96,20 @@ fun CaptureScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val preparedPhotoDirectory = remember(context) { File(context.filesDir, "demo") }
+    // Opt in only on the prepared recording device; keep the system picker UI.
+    val singlePhotoMode = BuildConfig.DEBUG &&
+        File(preparedPhotoDirectory, "native-picker-bmp.enabled").isFile
+    var ocrRequested by remember { mutableStateOf(!singlePhotoMode) }
+    var recognitionRequested by remember { mutableStateOf(false) }
 
-    // 모델 로드가 수 초 걸려서 화면에 들어올 때 미리 띄운다.
+    // Normal mode preloads OCR. Recording mode waits until selection is complete to
+    // avoid keeping native OCR sessions resident while the system picker is visible.
     var ocr by remember { mutableStateOf<AndroidOcr?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    val preparingOcr = ocrRequested && ocr == null && !loadFailed
+    LaunchedEffect(ocrRequested) {
+        if (!ocrRequested) return@LaunchedEffect
         var unowned: AndroidOcr? = null
         try {
             // Assign inside IO: prompt cancellation during dispatcher return must not lose the
@@ -125,7 +135,6 @@ fun CaptureScreen(
     var quarterTurns by rememberSaveable { mutableStateOf(0) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var decoding by remember { mutableStateOf(false) }
-
     LaunchedEffect(selectedImage, quarterTurns) {
         preview = null
         val address = selectedImage ?: return@LaunchedEffect
@@ -166,6 +175,17 @@ fun CaptureScreen(
                 )
             }.onFailure { error = it.message ?: it.javaClass.simpleName }
         }
+    }
+
+    LaunchedEffect(ocr, recognitionRequested, loadFailed) {
+        if (loadFailed) recognitionRequested = false
+        if (recognitionRequested && ocr != null) {
+            recognitionRequested = false
+            preview?.let(::recognize)
+        }
+    }
+    LaunchedEffect(DebugImage.pending) {
+        if (DebugImage.pending != null) ocrRequested = true
     }
 
     // 디버그 인텐트로 들어온 이미지를 태운다. 갤러리로 고른 것과 **같은 경로**다 —
@@ -224,11 +244,21 @@ fun CaptureScreen(
                     modifier = Modifier.fillMaxWidth().height(260.dp))
             }
             Text("글자가 똑바로 보이는지 확인하세요. 이 사진 그대로 인식하고 결과에도 표시합니다.")
-            SecondaryButton(text = "오른쪽으로 90° 회전", enabled = !busy && !decoding,
+            SecondaryButton(text = "오른쪽으로 90° 회전", enabled = !busy && !decoding && !preparingOcr,
                 onClick = { quarterTurns = (quarterTurns + 1) % 4 })
-            PrimaryButton(text = if (busy) "인식 중…" else "이 방향으로 인식", icon = HjpIcons.CHECK,
-                enabled = preview != null && !busy && !decoding && ocr != null,
-                onClick = { preview?.let(::recognize) })
+            PrimaryButton(
+                text = if (preparingOcr) "인식 준비 중…" else if (busy) "인식 중…" else "이 방향으로 인식",
+                icon = HjpIcons.CHECK,
+                enabled = preview != null && !busy && !decoding && !preparingOcr &&
+                    (ocr != null || (singlePhotoMode && !loadFailed)),
+                onClick = {
+                    if (ocr != null) preview?.let(::recognize)
+                    else {
+                        recognitionRequested = true
+                        ocrRequested = true
+                    }
+                },
+            )
         }
 
         // 목업의 가이드 프레임. 실제 뷰파인더 대신 촬영 안내 역할을 한다.
@@ -266,11 +296,11 @@ fun CaptureScreen(
                     )
                 }
 
-                ocr == null && !loadFailed -> Text("모델 준비 중…", color = Slate400, fontSize = 13.sp)
+                preparingOcr -> Text("모델 준비 중…", color = Slate400, fontSize = 13.sp)
             }
         }
 
-        val ready = ocr != null && !busy
+        val ready = (ocr != null || singlePhotoMode) && !busy && !preparingOcr
         PrimaryButton(
             text = "카메라로 촬영",
             icon = HjpIcons.CAMERA,
@@ -285,7 +315,9 @@ fun CaptureScreen(
             icon = HjpIcons.GALLERY,
             enabled = ready,
         ) {
-            pickImage.launch("image/*")
+            // The prepared phone has exactly one BMP copy in MediaStore. Do not fall
+            // back to image/* here: it would reveal personal thumbnails in the recording.
+            pickImage.launch(if (singlePhotoMode) "image/x-ms-bmp" else "image/*")
         }
 
         if (loadFailed) {
