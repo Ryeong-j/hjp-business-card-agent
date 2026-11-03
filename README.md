@@ -26,7 +26,7 @@
 | `:search-core` | 검색 엔진 — RRF 융합·필드 제약·RAG 컨텍스트 | 순수 Java |
 | `:agent-local-gateway` | 모델 없이 도구를 고르는 규칙 게이트웨이 + 공용 시스템 프롬프트·이름 인덱스 | 순수 Kotlin/JVM |
 | `:core-ocr` | OCR 검출·인식·KIE. `OcrPipeline`, `KieParser`, `CardParser`, `OcrCardMapper` | 순수 Kotlin/JVM |
-| `:desktop` | 실제 Gemma·ONNX 임베딩 CLI 및 브라우저 테스트. 외부 화면 호출은 모의 처리 | Windows/JVM + Python |
+| `:desktop` | 실제 Gemma·ONNX 임베딩 CLI 및 브라우저 시연. 브라우저용 명함 관리·작성함 제공 | Windows/JVM + Python |
 | `:app` | Android — Compose UI, Room, LiteRT-LM, 각 런타임 배선 | Android |
 
 에이전트·도구 계층은 `HJP-limited/HJP_dataset_gen_by_v1@Agent_0910` 에서 가져왔다.
@@ -80,14 +80,25 @@ KIE 누락·짝 불일치 또는 검색 모델 누락·해시 불일치 시 debu
 Python LiteRT-LM을 별도로 준비한다. Android TFLite 모델로 노트북 임베딩을 대신하지 않는다.
 
 ```powershell
+.\HJP_Live_Demo.cmd                           # 환경 검사 → 별도 시연 DB → 브라우저 자동 실행
+.\scripts\run_desktop_web.ps1 -Browser         # 실제 모델 + 명함 관리 + 편집 가능한 메일/문자/일정
 .\scripts\run_desktop_web.ps1                  # http://127.0.0.1:8765, 실제 모델
 .\scripts\run_desktop_chat.ps1                 # 실제 모델 대화
 .\scripts\run_desktop_chat.ps1 -Regression     # 실제 모델 회귀
 ```
 
+브라우저 시연은 이미지 OCR·필드 수정/저장·검색·후속 질문·수정 승인과 작성함을 제공한다.
+메일/문자/일정은 실제 모델 결과를 편집하고 복사하거나 `.eml`/`.txt`/`.ics`로 저장한다.
+메일·문자 처리 앱 연결은 사용자가 누르며, 실제 발송·일정 등록은 자동 실행하지 않는다.
+Windows 기본 처리 앱 설정에 따라 외부 연결이 달라진다. 기존 CLI/기본 웹 검증 경로의 외부 호출은 SIMULATED다.
+시연 실행기의 기본 DB는 `build/hjp-live-demo.db`로 기존 검증 DB와 분리하며, 종료할 때 실행 창에서 Enter를 누른다.
+필수 모델 누락/실행 실패 시 중단한다. 실제 모델 서버이므로 Git 업로드나 HTML 파일 전달만으로 실행되지 않는다.
+
 실행 중 `:desktop:installDist`를 다시 빌드하면 사용 중인 JAR가 바뀐다. 모델 실행과 빌드는
-순차 진행한다. 노트북의 메일·문자·일정은 SIMULATED이며 실제 외부 앱을 열지 않는다.
-환경변수와 실행 범위는 [노트북 웹 테스트](docs/노트북_웹테스트_2026-09-19.md),
+순차 진행한다. 웹/CLI 실행기는 같은 설치 폴더의 중복 실행을 차단한다.
+실행 방법과 확인 범위는 [노트북 라이브 시연 안내](docs/노트북_라이브시연_2026-11-03.txt),
+[이번 검증 결과](docs/노트북_라이브시연_검증_2026-11-03.txt)를 참고한다.
+기존 검증 경로의 환경변수와 실행 범위는 [노트북 웹 테스트](docs/노트북_웹테스트_2026-09-19.md),
 [실제 모델 CLI 검증](docs/검색_에이전트_노트북검증_2026-09-16.md)을 참고한다.
 
 ## 검색 구조

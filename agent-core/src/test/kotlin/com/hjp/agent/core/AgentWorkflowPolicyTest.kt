@@ -827,6 +827,192 @@ class AgentWorkflowPolicyTest {
         )
     }
 
+    @Test
+    fun `explicit duration repairs missing and one hour model end arguments`() {
+        val workflow = turn("2026년 11월 10일 오후 3시에 30분 동안 팀 미팅 일정 만들어줘")
+        val cases = listOf(
+            call("create_calendar_event", "title" to "팀 미팅", "start_time" to "2026-11-10T15:00"),
+            call("create_calendar_event", "title" to "팀 미팅", "start_time" to "2026-11-10T15:00",
+                "end_time" to "2026-11-10T16:00"),
+        )
+        cases.forEach { raw ->
+            val normalized = workflow.normalizeArguments(raw, CALENDAR)
+            assertEquals("2026-11-10T15:00", (normalized.arguments["start_time"] as JsonPrimitive).content)
+            assertEquals("2026-11-10T15:30", (normalized.arguments["end_time"] as JsonPrimitive).content)
+            assertAllowed(workflow.validate(normalized, CALENDAR))
+        }
+    }
+
+    @Test
+    fun `deterministic calendar after a fresh contact read preserves explicit duration`() {
+        val workflow = turn("그 사람과 2026년 11월 10일 오후 3시에 30분 동안 회의 일정 만들어줘")
+        workflow.seedTrustedContactProvenance("T001")
+        val original = call("create_calendar_event", "title" to "회의", "start_time" to "2026-11-10T15:00")
+        val rejection = workflow.validate(original, CALENDAR) as WorkflowValidationResult.Reject
+        workflow.rejectionResponse(original, rejection.rejection)
+        val fresh = call("get_contact", "card_id" to "T001", "purpose" to "calendar")
+        workflow.recordResult(fresh, success(fresh, buildJsonObject {
+            put("card_id", "T001"); put("name", "손다은"); put("email", "daeun@example.com")
+        }))
+        val terminal = checkNotNull(workflow.deterministicCalendarTerminalCall())
+        assertEquals("2026-11-10T15:30", (terminal.arguments["end_time"] as JsonPrimitive).content)
+        assertAllowed(workflow.validate(workflow.normalizeArguments(terminal, CALENDAR), CALENDAR))
+    }
+
+    @Test
+    fun `duration crosses midnight using the device verified relative date`() {
+        val workflow = turn("내일 오후 11시 50분에 30분 동안 회의 일정 만들어줘")
+        val clock = call("get_current_datetime")
+        workflow.recordResult(clock, success(clock, buildJsonObject { put("date", "2026-11-10") }))
+        val normalized = workflow.normalizeArguments(call("create_calendar_event", "title" to "회의",
+            "start_time" to "2026-11-11T23:50", "end_time" to "2026-11-12T00:50"), CALENDAR)
+        assertEquals("2026-11-12T00:20", (normalized.arguments["end_time"] as JsonPrimitive).content)
+        assertAllowed(workflow.validate(normalized, CALENDAR))
+    }
+
+    @Test
+    fun `explicit end clocks ambiguous durations and invalid datetimes keep existing validation`() {
+        listOf(
+            "2026년 11월 10일 오후 3시부터 오후 4시까지 30분 회의 일정 만들어줘",
+            "2026년 11월 10일 오후 3시에 30분 또는 1시간 회의 일정 만들어줘",
+            "2026년 11월 10일 오후 3시에 회의 일정 만들어줘",
+        ).forEach { text ->
+            val workflow = turn(text)
+            val raw = call("create_calendar_event", "title" to "회의", "start_time" to "2026-11-10T15:00",
+                "end_time" to "2026-11-10T16:00")
+            assertEquals("2026-11-10T16:00", (workflow.normalizeArguments(raw, CALENDAR).arguments["end_time"] as JsonPrimitive).content)
+        }
+        val workflow = turn("2026년 11월 10일 오후 3시에 30분 회의 일정 만들어줘")
+        val invalid = workflow.normalizeArguments(call("create_calendar_event", "title" to "회의",
+            "start_time" to "2026-11-10T15:00", "end_time" to "2026-11-10T16:00:30"), CALENDAR)
+        assertRejected(workflow.validate(invalid, CALENDAR), WorkflowRejectReason.INVALID_DATETIME)
+        val wrongStart = workflow.normalizeArguments(call("create_calendar_event", "title" to "회의",
+            "start_time" to "2026-11-10T17:00", "end_time" to "2026-11-10T18:00"), CALENDAR)
+        assertRejected(workflow.validate(wrongStart, CALENDAR), WorkflowRejectReason.INVALID_DATETIME)
+    }
+
+    @Test
+    fun `duration does not carry to a different turn`() {
+        val policy = ProductionAgentWorkflowPolicy()
+        val first = policy.startTurn("2026년 11월 10일 오후 3시에 30분 회의 일정 만들어줘", "Asia/Seoul")
+        val raw = call("create_calendar_event", "title" to "회의", "start_time" to "2026-11-10T15:00")
+        assertEquals("2026-11-10T15:30", (first.normalizeArguments(raw, CALENDAR).arguments["end_time"] as JsonPrimitive).content)
+        val next = policy.startTurn("2026년 11월 10일 오후 3시에 다른 회의 일정 만들어줘", "Asia/Seoul")
+        assertTrue("end_time" !in next.normalizeArguments(raw, CALENDAR).arguments)
+    }
+
+    @Test
+    fun `trusted SMS reads the SMS purpose once and successful compose owes no further read`() {
+        val workflow = turn("그 사람에게 안녕하세요라고 문자 작성해줘")
+        workflow.seedTrustedContactProvenance("T001")
+        val prerequisite = checkNotNull(workflow.deterministicComposePrerequisiteCall())
+        assertEquals("sms", (prerequisite.arguments["purpose"] as JsonPrimitive).content)
+        assertAllowed(workflow.validate(prerequisite, GET))
+        workflow.recordResult(prerequisite, success(prerequisite, buildJsonObject {
+            put("card_id", "T001"); put("mobile", "010-1234-5678")
+        }))
+        assertEquals(null, workflow.deterministicComposePrerequisiteCall())
+        val compose = call("open_compose", "channel" to "sms", "to" to "010-1234-5678", "body" to "안녕하세요.")
+        assertAllowed(workflow.validate(compose, COMPOSE))
+        workflow.recordResult(compose, success(compose, buildJsonObject {
+            put("opened", true); put("requires_user_confirmation", true)
+        }))
+        assertEquals(null, workflow.pendingTerminalTool())
+        assertEquals(null, workflow.deterministicComposePrerequisiteCall())
+        assertEquals("문자 작성 화면을 열었습니다. 내용을 확인한 뒤 전송해 주세요.", workflow.terminalSurfaceFallback())
+        assertTrue(!workflow.hasUnrecoveredRejection)
+    }
+
+    @Test
+    fun `trusted email retains its email fresh purpose and does not retry an absent address`() {
+        for (email in listOf("verified@example.com", "")) {
+            val workflow = turn("그 사람에게 감사 메일 작성해줘")
+            workflow.seedTrustedContactProvenance("T001")
+            val prerequisite = checkNotNull(workflow.deterministicComposePrerequisiteCall())
+            assertEquals("email", (prerequisite.arguments["purpose"] as JsonPrimitive).content)
+            assertAllowed(workflow.validate(prerequisite, GET))
+            workflow.recordResult(prerequisite, success(prerequisite, buildJsonObject {
+                put("card_id", "T001"); put("email", email)
+            }))
+            assertEquals(null, workflow.deterministicComposePrerequisiteCall())
+        }
+    }
+
+    @Test
+    fun `standalone calendar permits only attendees explicitly named in the current request`() {
+        val plain = turn("2026년 11월 10일 오후 3시에 30분 동안 팀 미팅 일정 만들어줘")
+        fun calendar(vararg emails: String) = ModelToolCall("calendar-attendee-check", "create_calendar_event", buildJsonObject {
+            put("title", "팀 미팅"); put("start_time", "2026-11-10T15:00")
+            put("attendee_emails", JsonArray(emails.map(::JsonPrimitive)))
+        })
+        assertAllowed(plain.validate(calendar(), CALENDAR))
+        assertRejected(plain.validate(calendar("previous@example.com"), CALENDAR), WorkflowRejectReason.CONTACT_VALUE_NOT_VERIFIED)
+        val explicit = turn("current@example.com을 참석자로 2026년 11월 10일 오후 3시에 팀 미팅 일정 만들어줘")
+        assertAllowed(explicit.validate(calendar("current@example.com"), CALENDAR))
+        assertRejected(explicit.validate(calendar("current@example.com", "previous@example.com"), CALENDAR),
+            WorkflowRejectReason.CONTACT_VALUE_NOT_VERIFIED)
+    }
+
+    @Test
+    fun `explicit person calendar still requires the current calendar read and its verified attendee`() {
+        val workflow = turn("그 사람과 2026년 11월 10일 오후 3시에 30분 동안 회의 일정 만들어줘")
+        workflow.seedTrustedContactProvenance("T001")
+        fun calendar(vararg emails: String) = ModelToolCall("person-calendar", "create_calendar_event", buildJsonObject {
+            put("title", "회의"); put("start_time", "2026-11-10T15:00")
+            put("attendee_emails", JsonArray(emails.map(::JsonPrimitive)))
+        })
+        assertRejected(workflow.validate(calendar("verified@example.com"), CALENDAR), WorkflowRejectReason.CONTACT_DETAIL_REQUIRED)
+        val fresh = call("get_contact", "card_id" to "T001", "purpose" to "calendar")
+        assertAllowed(workflow.validate(fresh, GET))
+        workflow.recordResult(fresh, success(fresh, buildJsonObject {
+            put("card_id", "T001"); put("name", "손다은"); put("email", "verified@example.com")
+        }))
+        assertAllowed(workflow.validate(calendar("verified@example.com"), CALENDAR))
+        assertRejected(workflow.validate(calendar("verified@example.com", "previous@example.com"), CALENDAR),
+            WorkflowRejectReason.CONTACT_VALUE_NOT_VERIFIED)
+    }
+
+    @Test
+    fun `generic calendar owns an empty attendee slot without changing other user arguments`() {
+        val workflow = turn("2026년 11월 10일 오후 3시에 팀 미팅 일정 만들어줘")
+        val raw = ModelToolCall("stale-attendee", "create_calendar_event", buildJsonObject {
+            put("title", "팀 미팅"); put("start_time", "2026-11-10T15:00"); put("end_time", "2026-11-10T16:00")
+            put("attendee_emails", JsonArray(listOf(JsonPrimitive("previous@example.com"))))
+        })
+        val normalized = workflow.normalizeArguments(raw, CALENDAR)
+        assertEquals(JsonArray(emptyList()), normalized.arguments["attendee_emails"])
+        assertEquals(raw.arguments.filterKeys { it != "attendee_emails" }, normalized.arguments.filterKeys { it != "attendee_emails" })
+        assertAllowed(workflow.validate(normalized, CALENDAR))
+        // Repeating the same stale model suggestion cannot acquire an attendee on a later attempt.
+        assertEquals(normalized.arguments, workflow.normalizeArguments(raw, CALENDAR).arguments)
+    }
+
+    @Test
+    fun `attendee scope normalization cannot erase an explicit person or email request`() {
+        fun calendar(vararg emails: String) = ModelToolCall("explicit-attendees", "create_calendar_event", buildJsonObject {
+            put("title", "회의"); put("start_time", "2026-11-10T15:00")
+            put("attendee_emails", JsonArray(emails.map(::JsonPrimitive)))
+        })
+        val direct = turn("current@example.com을 참석자로 2026년 11월 10일 오후 3시에 회의 일정 만들어줘")
+        val directCall = calendar("current@example.com", "previous@example.com")
+        val directNormalized = direct.normalizeArguments(directCall, CALENDAR)
+        assertEquals(directCall.arguments, directNormalized.arguments)
+        assertRejected(direct.validate(directNormalized, CALENDAR), WorkflowRejectReason.CONTACT_VALUE_NOT_VERIFIED)
+
+        val person = turn("그 사람과 2026년 11월 10일 오후 3시에 회의 일정 만들어줘")
+        val requested = calendar("verified@example.com")
+        assertEquals(requested.arguments, person.normalizeArguments(requested, CALENDAR).arguments)
+        person.seedTrustedContactProvenance("T001")
+        assertRejected(person.validate(person.normalizeArguments(requested, CALENDAR), CALENDAR), WorkflowRejectReason.CONTACT_DETAIL_REQUIRED)
+        val fresh = call("get_contact", "card_id" to "T001", "purpose" to "calendar")
+        person.recordResult(fresh, success(fresh, buildJsonObject {
+            put("card_id", "T001"); put("name", "손다은"); put("email", "verified@example.com")
+        }))
+        val afterRead = person.normalizeArguments(requested, CALENDAR)
+        assertEquals(requested.arguments["attendee_emails"], afterRead.arguments["attendee_emails"])
+        assertAllowed(person.validate(afterRead, CALENDAR))
+    }
+
     private fun turn(text: String) =
         ProductionAgentWorkflowPolicy().startTurn(text, "Asia/Seoul")
 

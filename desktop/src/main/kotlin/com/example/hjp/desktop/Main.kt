@@ -65,8 +65,7 @@ class FileOcrAssets(private val dir: File) : OcrAssets {
 /**
  * 노트북 실행 환경. 앱의 `AndroidAgentRuntimeEnvironment` 와 같은 자리다.
  *
- * 캘린더·메일은 안드로이드 화면을 여는 일이라 여기에 없다 — capability 목록에서도 빼서,
- * 커널이 "할 수 있다"고 믿고 그 도구를 고르는 일이 없게 한다.
+ * 브라우저에서는 사용자가 확인하는 로컬 작성 화면을 만들고, CLI는 외부 호출을 모의 기록한다.
  */
 private class DesktopRuntimeEnvironment(
     /**
@@ -77,6 +76,7 @@ private class DesktopRuntimeEnvironment(
      * `--yes` 를 준다 — 그때는 승인했다는 사실이 출력에 남는다.
      */
     private val autoConfirm: Boolean,
+    private val browserConfirmations: BrowserConfirmations? = null,
 ) : AgentRuntimeEnvironment {
     override val localeTag: String get() = Locale.KOREA.toLanguageTag()
     override val timeZoneId: String get() = TimeZone.getDefault().id
@@ -90,11 +90,12 @@ private class DesktopRuntimeEnvironment(
         localeTag,
         timeZoneId,
         permissionGateway = PermissionGateway { emptySet() },
-        // 노트북에는 확인 UI 가 없다. 자동 승인이 아니라 **거절**이 안전한 기본값이다 —
-        // 사용자가 못 본 확인을 통과시키면 러너 결과가 실제 앱보다 관대해진다.
         confirmationGateway = ConfirmationGateway { prompt ->
-            if (autoConfirm) println("      확인 요청 자동 승인(--yes): " + prompt)
-            autoConfirm
+            if (browserConfirmations != null) browserConfirmations.confirm(prompt)
+            else {
+                if (autoConfirm) println("      확인 요청 자동 승인(--yes): " + prompt)
+                autoConfirm
+            }
         },
         eventSink = ToolEventSink { },
     )
@@ -104,10 +105,8 @@ private class DesktopRuntimeEnvironment(
  * 앱과 같은 커널을 노트북에 세운 것. 배선의 정본은 `app/AppContainer.kt` 이고, 여기는
  * 그중 **안드로이드가 필요 없는 부분만** 같은 순서로 만든다.
  *
- * 모델 경계만 다르다: 앱은 LiteRT-LM 으로 Gemma 를 부르고 여기는 규칙 기반
- * [LocalToolRoutingModelGateway] 가 도구를 고른다(앱도 에뮬레이터에서는 같은 것을 쓴다).
- * 그래서 이 러너로 검증되는 것은 **도구 연쇄·검색·세션**이고, 모델이 문장을 어떻게 쓰는지는
- * 아니다.
+ * 실제 Gemma 모드는 같은 배포 아티팩트를 Python LiteRT-LM으로 실행한다. 명시적 --rules
+ * 모드에서만 [LocalToolRoutingModelGateway]를 쓰며 모델 품질 검증과 구분한다.
  */
 /**
  * 어떤 도구가 실제로 실행됐는지 **이름으로** 기록한다.
@@ -139,6 +138,7 @@ internal class RecordingToolExecutor(private val delegate: ToolExecutor) : ToolE
         return delegate.execute(call, snapshot, context).also { result ->
             if (result is ToolExecutionResult.Success) {
                 (result.data["card_id"] as? JsonPrimitive)?.content?.let(contactIds::add)
+                ((result.data["after"] as? JsonObject)?.get("card_id") as? JsonPrimitive)?.content?.let(contactIds::add)
                 (result.data["results"] as? JsonArray)?.forEach { item ->
                     ((item as? JsonObject)?.get("card_id") as? JsonPrimitive)?.content?.let(contactIds::add)
                 }
@@ -152,6 +152,7 @@ internal class DesktopAgent(
     embedModelDir: File,
     autoConfirm: Boolean = false,
     private val actualGemma: Boolean = false,
+    val browserMode: Boolean = false,
 ) : AutoCloseable {
 
     private val onnx = OnnxEmbeddingProvider(embedModelDir).also {
@@ -164,14 +165,16 @@ internal class DesktopAgent(
 
     private val directory = RepositoryContactDirectory(repository)
 
-    /** What the app would have handed to an external screen. Desktop opens nothing. */
+    /** CLI evidence strings remain compatible. Browser actions additionally have structured fields. */
     val externalDrafts = mutableListOf<String>()
+    val browserDrafts = BrowserDrafts()
+    val browserConfirmations = BrowserConfirmations()
 
     private val plugins = listOf(
         SearchContactsPlugin(backend),
         CountContactsPlugin(backend),
         GetContactPlugin(backend),
-        UpdateBusinessCardPlugin(repository,
+        UpdateBusinessCardPlugin(SnapshottingCardRepository(repository),
             onUpdated = { onCardsChanged() },
             onRolledBack = { invalidateAfterRollback() },
         ),
@@ -179,16 +182,26 @@ internal class DesktopAgent(
         CreateCalendarEventPlugin(object : CalendarComposerBackend {
             override fun isAvailable() = true
             override suspend fun open(draft: CalendarDraft): Boolean {
-                println("      [SIMULATED calendar; no external app opened] $draft")
-                externalDrafts += "SIMULATED calendar: $draft"
+                if (browserMode) {
+                    val action = browserDrafts.add(draft)
+                    externalDrafts += "BROWSER calendar draft: $action"
+                } else {
+                    println("      [SIMULATED calendar; no external app opened] $draft")
+                    externalDrafts += "SIMULATED calendar: $draft"
+                }
                 return true
             }
         }),
         OpenComposePlugin(object : MessageComposerBackend {
             override fun isAvailable(channel: MessageChannel?) = true
             override suspend fun open(draft: MessageDraft): Boolean {
-                println("      [SIMULATED compose; nothing sent] $draft")
-                externalDrafts += "SIMULATED compose: $draft"
+                if (browserMode) {
+                    val action = browserDrafts.add(draft)
+                    externalDrafts += "BROWSER compose draft: $action"
+                } else {
+                    println("      [SIMULATED compose; nothing sent] $draft")
+                    externalDrafts += "SIMULATED compose: $draft"
+                }
                 return true
             }
         }),
@@ -213,10 +226,10 @@ internal class DesktopAgent(
     val kernel = AgentKernel(
         registry = registry,
         toolExecutor = executor,
-        policyEngine = DefaultToolPolicyEngine(),
+        policyEngine = if (browserMode) BrowserToolPolicyEngine(repository) else DefaultToolPolicyEngine(),
         sessionManager = sessionManager,
         observationMapper = DefaultToolObservationMapper(),
-        environment = DesktopRuntimeEnvironment(autoConfirm),
+        environment = DesktopRuntimeEnvironment(autoConfirm, browserConfirmations.takeIf { browserMode }),
         turnPolicy = AgentTurnPolicy(
             maxToolCalls = 6,
             maxProtocolCorrections = 1,
@@ -254,6 +267,8 @@ internal class DesktopAgent(
 
     suspend fun addCard(card: com.hjp.tool.contact.BusinessCardRecord) = registration.add(card)
 
+    val browserCards = BrowserCardService(repository, ::onCardsChanged, ::invalidateAfterRollback)
+
     suspend fun prepareModel() {
         if (!actualGemma) return
         val environment = DesktopRuntimeEnvironment(false)
@@ -265,6 +280,7 @@ internal class DesktopAgent(
     }
 
     override fun close() {
+        browserConfirmations.detach()
         kernel.close()
         onnx.close()
         repository.close()
@@ -302,7 +318,8 @@ private fun usage(): Nothing {
           import <이미지> [모델디렉터리]   인식해서 DB 에 저장 (OCR→검색 연결 확인)
           search <질의>                   도구가 쓰는 것과 같은 검색 경로
           turn [--gemma] [--yes] <질의1>|<질의2>|…   멀티턴 — 한 세션으로 연속 처리 ('|' 로 구분)
-          serve [--port 8765] [--yes] [--rules]     브라우저 테스트용 로컬 웹 UI (기본: 실제 Gemma)
+          serve [--port 8765] [--browser] [--yes] [--rules]  로컬 웹 UI (기본: 실제 Gemma)
+                                          --browser: 명함 목록/편집, 사용자 수정 승인, 실제 웹 작성 화면
                                           --gemma: 실제 배포 Gemma 실행 (필수 모델 누락 시 중단)
                                           --yes 는 확인이 필요한 도구(명함 수정)를 승인한다
 
@@ -331,9 +348,12 @@ fun main(args: Array<String>) {
     }
 }
 
-internal fun openAgent(warmUp: Boolean = false, autoConfirm: Boolean = false, actualGemma: Boolean = false): DesktopAgent {
+internal fun openAgent(
+    warmUp: Boolean = false, autoConfirm: Boolean = false, actualGemma: Boolean = false,
+    browserMode: Boolean = false,
+): DesktopAgent {
     File(DEFAULT_DB).parentFile?.mkdirs()
-    val agent = DesktopAgent(DEFAULT_DB, EMBED_MODEL_DIR, autoConfirm, actualGemma)
+    val agent = DesktopAgent(DEFAULT_DB, EMBED_MODEL_DIR, autoConfirm, actualGemma, browserMode)
     seedIfEmpty(agent)
     if (warmUp) {
         try { warmUp(agent); runBlocking { agent.prepareModel() } }

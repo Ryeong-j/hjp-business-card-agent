@@ -192,6 +192,149 @@ class AgentKernelTest {
         sessions.close()
     }
     @Test
+    fun `contact SMS completes once without a post-success email prerequisite or inference`() = runBlocking {
+        var reads = 0
+        var continuations = 0
+        val get = object : ToolPlugin {
+            override val implementationId = ToolImplementationId("test.sms.get")
+            override val contract = TEST_CONTRACT.copy(
+                capabilityId = ToolCapabilityId("contact.get"), modelName = "get_contact",
+                inputSchema = buildJsonObject {
+                    put("type", "object")
+                    put("properties", buildJsonObject {
+                        listOf("card_id", "purpose").forEach { key ->
+                            put(key, buildJsonObject { put("type", "string") })
+                        }
+                    })
+                },
+            )
+            override suspend fun availability() = ToolAvailability.Ready
+            override suspend fun execute(request: ToolRequest, context: ToolExecutionContext): ToolExecutionResult {
+                reads++
+                assertEquals("sms", (request.arguments["purpose"] as JsonPrimitive).content)
+                return ToolExecutionResult.Success(request.callId, request.capabilityId, request.contractVersion, 1,
+                    buildJsonObject {
+                        put("card_id", "T001"); put("name", "손다은"); put("mobile", "010-1234-5678")
+                    })
+            }
+        }
+        val compose = ComposeFakePlugin(receipt = true)
+        val registry = DefaultToolRegistry(listOf(get, compose).map { ToolImplementationCandidate(it) })
+        val gateway = object : AgentModelGateway {
+            override suspend fun openSession(config: ModelSessionConfig) = object : AgentModelSession {
+                override val catalogRevision = config.toolCatalog.revision
+                override suspend fun decide(input: ModelInput) = ModelDecision.ToolCalls(listOf(
+                    ModelToolCall("sms-read", "get_contact", buildJsonObject {
+                        put("card_id", "T001"); put("purpose", "sms")
+                    }),
+                ))
+                override suspend fun continueWithToolResult(result: ModelToolResponse): ModelDecision {
+                    continuations++
+                    assertEquals("Only the initial fresh read needs a generation", 1, continuations)
+                    assertEquals("get_contact", result.modelToolName)
+                    return ModelDecision.ToolCalls(listOf(ModelToolCall("sms-compose", "open_compose", buildJsonObject {
+                        put("channel", "sms"); put("to", "010-1234-5678"); put("body", "안녕하세요.")
+                    })))
+                }
+                override fun streamFinal(input: FinalAnswerInput) = flowOf(input.draftText)
+                override fun close() = Unit
+            }
+        }
+        val store = InMemoryAgentSessionStore()
+        store.getOrCreate().conversationMemory = ConversationMemory(selectedContact = com.hjp.agent.contract.ContactReference(
+            cardId = "T001", name = "손다은",
+            selection = com.hjp.agent.contract.ContactSelectionBasis.SINGLE_RESULT,
+            provenance = com.hjp.agent.contract.MemoryProvenance.TOOL_VERIFIED,
+            confirmedAtEpochMillis = 1L,
+        ))
+        val sessions = AgentSessionManager(store, gateway, "system", "ko-KR")
+        val kernel = AgentKernel(registry, DefaultToolExecutor(registry), DefaultToolPolicyEngine(), sessions,
+            DefaultToolObservationMapper(), FakeEnvironment())
+        val events = kernel.runTurn("그 사람에게 안녕하세요라고 문자 작성해줘").toList()
+        assertEquals(events.toString(), 1, reads)
+        assertEquals(1, compose.executionCount)
+        assertEquals(1, continuations)
+        assertTrue(events.none { it is AgentEvent.UserError })
+        assertEquals("문자 작성 화면을 열었습니다. 내용을 확인한 뒤 전송해 주세요.", (events.last() as AgentEvent.FinalMessage).text)
+        assertEquals(listOf("get_contact", "open_compose"), kernel.diagnostics.last?.executedTools)
+        sessions.close()
+    }
+
+    @Test
+    fun `standalone calendar after meeting email normalizes stale attendee without extra inference`() = runBlocking {
+        var opened = 0
+        var repairs = 0
+        val calendar = object : ToolPlugin {
+            override val implementationId = ToolImplementationId("test.calendar.no.inherited.attendee")
+            override val contract = TEST_CONTRACT.copy(
+                capabilityId = ToolCapabilityId("calendar.create_event"), modelName = "create_calendar_event",
+                inputSchema = buildJsonObject {
+                    put("type", "object")
+                    put("properties", buildJsonObject {
+                        listOf("title", "start_time", "end_time").forEach { key ->
+                            put(key, buildJsonObject { put("type", "string") })
+                        }
+                        put("attendee_emails", buildJsonObject {
+                            put("type", "array"); put("items", buildJsonObject { put("type", "string"); put("format", "email") })
+                        })
+                    })
+                },
+            )
+            override suspend fun availability() = ToolAvailability.Ready
+            override suspend fun execute(request: ToolRequest, context: ToolExecutionContext): ToolExecutionResult {
+                opened++
+                assertTrue((request.arguments["attendee_emails"] as kotlinx.serialization.json.JsonArray).isEmpty())
+                assertEquals("2026-11-10T15:30", (request.arguments["end_time"] as JsonPrimitive).content)
+                return ToolExecutionResult.Success(request.callId, request.capabilityId, request.contractVersion, 1,
+                    buildJsonObject { put("opened", true); put("requires_user_confirmation", true) })
+            }
+        }
+        fun call(staleAttendee: Boolean) = ModelToolCall("calendar-$staleAttendee", "create_calendar_event", buildJsonObject {
+            put("title", "팀 미팅"); put("start_time", "2026-11-10T15:00")
+            put("attendee_emails", kotlinx.serialization.json.JsonArray(
+                if (staleAttendee) listOf(JsonPrimitive("previous@example.com")) else emptyList(),
+            ))
+        })
+        val registry = DefaultToolRegistry(listOf(ToolImplementationCandidate(calendar)))
+        val gateway = object : AgentModelGateway {
+            override suspend fun openSession(config: ModelSessionConfig) = object : AgentModelSession {
+                override val catalogRevision = config.toolCatalog.revision
+                override suspend fun decide(input: ModelInput) = ModelDecision.ToolCalls(listOf(call(true)))
+                override suspend fun continueWithToolResult(result: ModelToolResponse): ModelDecision {
+                    repairs++
+                    error("A generic calendar with no authorized attendee must finish without another inference: $result")
+                }
+                override fun streamFinal(input: FinalAnswerInput) = flowOf(input.draftText)
+                override fun close() = Unit
+            }
+        }
+        val prior = "그 사람에게 오늘 미팅에 감사하다는 메일 작성해줘"
+        val store = InMemoryAgentSessionStore()
+        store.getOrCreate().apply {
+            conversationMemory = ConversationMemory(
+                selectedContact = com.hjp.agent.contract.ContactReference(
+                    cardId = "T001", name = "손다은",
+                    selection = com.hjp.agent.contract.ContactSelectionBasis.SINGLE_RESULT,
+                    provenance = com.hjp.agent.contract.MemoryProvenance.TOOL_VERIFIED,
+                    confirmedAtEpochMillis = 1L,
+                ),
+                actions = listOf(com.hjp.agent.contract.TrackedAction("old", prior, TrackedActionStatus.COMPLETED, 1L)),
+            )
+            transcript += com.hjp.agent.contract.TranscriptEntry("old", com.hjp.agent.contract.ModelConversationRole.USER, prior, 1L)
+        }
+        val sessions = AgentSessionManager(store, gateway, "system", "ko-KR")
+        val kernel = AgentKernel(registry, DefaultToolExecutor(registry), DefaultToolPolicyEngine(), sessions,
+            DefaultToolObservationMapper(), FakeEnvironment())
+        val events = kernel.runTurn("2026년 11월 10일 오후 3시에 30분 동안 팀 미팅 일정 만들어줘").toList()
+        assertEquals(events.toString(), 1, opened)
+        assertEquals(0, repairs)
+        assertTrue(events.none { it is AgentEvent.UserError })
+        assertTrue((events.last() as AgentEvent.FinalMessage).text.contains("저장해 주세요"))
+        assertEquals(listOf("create_calendar_event"), kernel.diagnostics.last?.executedTools)
+        sessions.close()
+    }
+
+    @Test
     fun `grounded search executes before one model answer and forbids stale compose`() = runBlocking {
         for (malicious in listOf(false, true)) {
             var searches = 0

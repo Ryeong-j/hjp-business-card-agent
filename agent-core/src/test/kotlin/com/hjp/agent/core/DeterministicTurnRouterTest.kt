@@ -393,6 +393,45 @@ class DeterministicTurnRouterTest {
         }
     }
 
+    @Test
+    fun `meeting content in a completed email does not authorize a new calendar attendee`() {
+        val prior = "그 사람에게 오늘 미팅에 감사하다는 메일 작성해줘"
+        val text = "2026년 11월 10일 오후 3시에 30분 동안 팀 미팅 일정 만들어줘"
+        val memory = withSelected().copy(actions = listOf(
+            TrackedAction("old", prior, TrackedActionStatus.COMPLETED, 1L),
+        ))
+        val plan = DeterministicTurnRouter.route(context(text, memory,
+            transcript(ModelConversationRole.USER to prior, ModelConversationRole.ASSISTANT to "메일 작성 화면을 열었습니다.")))
+        assertTrue(plan.toString(), plan is TurnRoutePlan.Continue)
+        assertEquals(null, TurnContactTargetResolver.resolveCardId(plan, text, memory))
+    }
+
+    @Test
+    fun `a completed contact calendar does not authorize the next standalone calendar`() {
+        val prior = "그 사람과 2026년 11월 9일 오후 3시에 회의 일정 만들어줘"
+        val text = "2026년 11월 10일 오후 3시에 팀 미팅 일정 만들어줘"
+        val memory = withSelected().copy(actions = listOf(
+            TrackedAction("old", prior, TrackedActionStatus.COMPLETED, 1L),
+        ))
+        val plan = DeterministicTurnRouter.route(context(text, memory, transcript(ModelConversationRole.USER to prior)))
+        assertTrue(plan.toString(), plan is TurnRoutePlan.Continue)
+        assertEquals(null, TurnContactTargetResolver.resolveCardId(plan, text, memory))
+    }
+
+    @Test
+    fun `an open contact calendar clarification can still supply its grounded identity`() {
+        val prior = "그 사람과 회의 일정 만들어줘"
+        val text = "2026년 11월 10일 오후 3시에 30분 동안 회의 일정 만들어줘"
+        val memory = withSelected().copy(actions = listOf(
+            TrackedAction("old", prior, TrackedActionStatus.NEEDS_CLARIFICATION, 1L),
+        ))
+        val plan = DeterministicTurnRouter.route(context(text, memory,
+            transcript(ModelConversationRole.USER to prior, ModelConversationRole.ASSISTANT to "날짜와 시간을 알려 주세요.")))
+        assertTrue(plan.toString(), plan is TurnRoutePlan.GroundedContact)
+        assertEquals("C001", resolvedCardId(plan))
+        assertTrue((plan as TurnRoutePlan.GroundedContact).requiresFreshRead)
+    }
+
     /** Both grounded routes name a card; only their execution path differs. */
     private fun resolvedCardId(plan: TurnRoutePlan): String? = when (plan) {
         is TurnRoutePlan.GroundedContact -> plan.cardId

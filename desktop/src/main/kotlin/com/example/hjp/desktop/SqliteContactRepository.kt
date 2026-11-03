@@ -15,6 +15,9 @@ import com.hjp.tool.contact.StoredCardEmbedding
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * 노트북 쪽 명함 저장소. 안드로이드의 `RoomBusinessCardRepository` 와 **같은 스키마·같은
@@ -330,10 +333,40 @@ class SqliteContactRepository(dbPath: String) :
 
     override suspend fun upsertEmbeddings(embeddings: List<StoredCardEmbedding>) {
         if (embeddings.isEmpty()) return
-        val ownsTransaction = conn.autoCommit
-        if (ownsTransaction) conn.autoCommit = false
-        try {
-          conn.prepareStatement("INSERT OR REPLACE INTO card_embeddings VALUES (?,?,?,?,?,?,?)").use { ps ->
+        transaction { writeEmbeddings(embeddings) }
+    }
+
+    /** Include every model's rows, not just the currently active embedding export. */
+    internal fun loadCardEmbeddings(cardId: String): List<StoredCardEmbedding> =
+        conn.prepareStatement("SELECT * FROM card_embeddings WHERE card_id = ? ORDER BY model_name").use { ps ->
+            ps.setString(1, cardId)
+            ps.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) add(StoredCardEmbedding(
+                        rs.getString("card_id"), rs.getString("model_name"), rs.getInt("dimension"),
+                        rs.getBytes("vector_blob") ?: ByteArray(0), rs.getString("source_text_hash").orEmpty(),
+                        rs.getLong("created_at_millis"), rs.getLong("updated_at_millis"),
+                    ))
+                }
+            }
+        }
+
+    /** Roll back a card, its FTS and all prior vectors atomically after a required refresh fails. */
+    internal fun restoreCardAndEmbeddings(card: BusinessCardRecord, vectors: List<StoredCardEmbedding>) {
+        require(vectors.all { it.cardId == card.id }) { "Embedding snapshot belongs to another card" }
+        transaction {
+            writeCards(listOf(card), replace = true)
+            conn.prepareStatement("DELETE FROM card_embeddings WHERE card_id = ?").use { ps ->
+                ps.setString(1, card.id)
+                ps.executeUpdate()
+            }
+            writeEmbeddings(vectors)
+        }
+    }
+
+    private fun writeEmbeddings(embeddings: List<StoredCardEmbedding>) {
+        if (embeddings.isEmpty()) return
+        conn.prepareStatement("INSERT OR REPLACE INTO card_embeddings VALUES (?,?,?,?,?,?,?)").use { ps ->
             embeddings.forEach { e ->
                 ps.setString(1, e.cardId)
                 ps.setString(2, e.modelName)
@@ -345,13 +378,6 @@ class SqliteContactRepository(dbPath: String) :
                 ps.addBatch()
             }
             ps.executeBatch()
-          }
-          if (ownsTransaction) conn.commit()
-        } catch (error: Throwable) {
-            if (ownsTransaction) conn.rollback()
-            throw error
-        } finally {
-            if (ownsTransaction) conn.autoCommit = true
         }
     }
 
@@ -408,13 +434,18 @@ class SqliteContactRepository(dbPath: String) :
         }.toList()
 
         fun encodeTags(tags: List<String>): String =
-            if (tags.isEmpty()) "[]" else tags.joinToString(",", "[", "]") { "\"" + it + "\"" }
+            JsonArray(tags.map(::JsonPrimitive)).toString()
 
-        fun decodeTags(raw: String): List<String> =
-            raw.trim().removePrefix("[").removeSuffix("]")
+        fun decodeTags(raw: String): List<String> {
+            val json = runCatching { Json.parseToJsonElement(raw) }.getOrNull() as? JsonArray
+            if (json != null) return json.mapNotNull { (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content }
+            // Read legacy malformed arrays written by the old manual serializer. New writes always
+            // use actual JSON, preserving commas, quotes, newlines and Unicode within each tag.
+            return raw.trim().removePrefix("[").removeSuffix("]")
                 .split(",")
                 .map { it.trim().trim('"') }
                 .filter { it.isNotBlank() }
+        }
     }
 }
 

@@ -1,6 +1,14 @@
 param([switch]$SkipBuild, [switch]$Regression, [ValidateSet('reported','tools')][string]$Suite='reported')
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$runtimeHash = [System.Security.Cryptography.SHA256]::Create()
+try { $runtimeKey = [BitConverter]::ToString($runtimeHash.ComputeHash([Text.Encoding]::UTF8.GetBytes($taskRoot.ToLowerInvariant()))).Replace('-', '').Substring(0, 16) }
+finally { $runtimeHash.Dispose() }
+$runtimeMutex = New-Object System.Threading.Mutex($false, ('Local\HJPDesktopWeb_' + $runtimeKey))
+$runtimeAcquired = $false
+try { $runtimeAcquired = $runtimeMutex.WaitOne(0) }
+catch [System.Threading.AbandonedMutexException] { $runtimeAcquired = $true }
+if (-not $runtimeAcquired) { $runtimeMutex.Dispose(); throw 'Another desktop web server is using this installation. Stop it before building or starting another server.' }
 Push-Location $taskRoot
 try {
     # JBR's older bundled MSVC can fail ONNX DLL initialization; never replace system/JDK DLLs.
@@ -44,4 +52,8 @@ try {
         & $pythonExe scripts/check_desktop_regression.py $logFile --suite $caseFile
         if ($LASTEXITCODE -ne 0) { throw "Regression failed. See $logFile" }
     }
-} finally { Pop-Location }
+} finally {
+    Pop-Location
+    if ($runtimeAcquired) { $runtimeMutex.ReleaseMutex() }
+    $runtimeMutex.Dispose()
+}

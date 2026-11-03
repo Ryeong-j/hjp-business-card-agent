@@ -1,6 +1,15 @@
-param([switch]$SkipBuild, [int]$Port = 8765, [switch]$Yes, [switch]$Rules)
+param([switch]$SkipBuild, [int]$Port = 8765, [switch]$Yes, [switch]$Rules, [switch]$Browser)
 $ErrorActionPreference = 'Stop'
 $taskRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if ($Browser -and ($Rules -or $Yes)) { throw 'Browser live mode requires actual models and interactive confirmation; do not combine it with -Rules or -Yes.' }
+$runtimeHash = [System.Security.Cryptography.SHA256]::Create()
+try { $runtimeKey = [BitConverter]::ToString($runtimeHash.ComputeHash([Text.Encoding]::UTF8.GetBytes($taskRoot.ToLowerInvariant()))).Replace('-', '').Substring(0, 16) }
+finally { $runtimeHash.Dispose() }
+$runtimeMutex = New-Object System.Threading.Mutex($false, ('Local\HJPDesktopWeb_' + $runtimeKey))
+$runtimeAcquired = $false
+try { $runtimeAcquired = $runtimeMutex.WaitOne(0) }
+catch [System.Threading.AbandonedMutexException] { $runtimeAcquired = $true }
+if (-not $runtimeAcquired) { $runtimeMutex.Dispose(); throw 'Another desktop web server is using this installation. Stop it before building or starting another server.' }
 Push-Location $taskRoot
 try {
     # Same runtime rules as run_desktop_chat.ps1: JBR's older bundled MSVC can fail ONNX DLL
@@ -30,6 +39,7 @@ try {
     $serveArgs = @('serve', '--port', "$Port")
     if ($Yes) { $serveArgs += '--yes' }
     if ($Rules) { $serveArgs += '--rules' }
+    if ($Browser) { $serveArgs += '--browser' }
     Write-Host "Starting http://127.0.0.1:$Port (Ctrl+C to stop). Loading the real model takes a minute."
     $ErrorActionPreference = 'Continue'
     & $desktopJava '-Xmx1536m' '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' '-Dstderr.encoding=UTF-8' `
@@ -37,4 +47,8 @@ try {
     $serveExit = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($serveExit -ne 0) { throw 'Required model/runtime or server startup failed; no fallback was used.' }
-} finally { Pop-Location }
+} finally {
+    Pop-Location
+    if ($runtimeAcquired) { $runtimeMutex.ReleaseMutex() }
+    $runtimeMutex.Dispose()
+}

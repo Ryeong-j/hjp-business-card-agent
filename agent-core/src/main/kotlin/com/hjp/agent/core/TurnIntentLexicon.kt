@@ -487,7 +487,7 @@ object TemporalSlotIntent {
      * report a slot the tool cannot use.
      */
     private val MERIDIEM_CLOCK =
-        Regex("(?:오전|오후)\\s*(?:1[0-2]|[1-9])\\s*시(?:\\s*(?:[0-5]?\\d\\s*분|반))?")
+        Regex("(?:오전|오후)\\s*(?:1[0-2]|[1-9])\\s*시(?!간)(?:\\s*(?:[0-5]?\\d\\s*분|반))?")
 
     /**
      * 14시, 2시, 9시 30분, 9시 반 — with no meridiem.
@@ -498,7 +498,7 @@ object TemporalSlotIntent {
      */
     private val BARE_CLOCK = Regex(
         "(?<![\\d:])(?<!오전)(?<!오후)(?<!오전\\s)(?<!오후\\s)" +
-            "$HOUR\\s*시(?:\\s*(?:[0-5]?\\d\\s*분|반))?",
+            "$HOUR\\s*시(?!간)(?:\\s*(?:[0-5]?\\d\\s*분|반))?",
     )
 
     /** 14:30, 09:05. */
@@ -508,7 +508,7 @@ object TemporalSlotIntent {
     private val NAMED_CLOCK = Regex("(?:정오|자정)")
 
     /** 새벽 3시, 저녁 7시, 아침 8시, 밤 11시 — a part of the day qualifying an hour. */
-    private val DAYPART_CLOCK = Regex("(?:새벽|아침|점심|저녁|밤)\\s*$HOUR\\s*시(?:\\s*(?:[0-5]?\\d\\s*분|반))?")
+    private val DAYPART_CLOCK = Regex("(?:새벽|아침|점심|저녁|밤)\\s*$HOUR\\s*시(?!간)(?:\\s*(?:[0-5]?\\d\\s*분|반))?")
 
     /** 2027년 3월 4일, 3월 4일, 9월 1일. */
     private val ABSOLUTE_DATE = Regex("(?:\\d{4}\\s*년\\s*)?\\d{1,2}\\s*월\\s*\\d{1,2}\\s*일")
@@ -533,6 +533,27 @@ object TemporalSlotIntent {
     fun hasDate(text: String): Boolean {
         val masked = PersonNameMask.maskNames(text)
         return ABSOLUTE_DATE.containsMatchIn(masked) || RELATIVE_DATE.containsMatchIn(masked)
+    }
+
+    /** Shared clock spans keep a clock's "30분" distinct from an event's stated duration. */
+    internal fun clockRanges(text: String): List<IntRange> = mergeRanges(
+        listOf(MERIDIEM_CLOCK, BARE_CLOCK, COLON_CLOCK, NAMED_CLOCK, DAYPART_CLOCK)
+            .flatMap { pattern -> pattern.findAll(text).map { it.range }.toList() },
+    )
+
+    internal fun dateRanges(text: String): List<IntRange> = mergeRanges(
+        listOf(ABSOLUTE_DATE, RELATIVE_DATE).flatMap { pattern -> pattern.findAll(text).map { it.range }.toList() },
+    )
+
+    private fun mergeRanges(ranges: List<IntRange>): List<IntRange> {
+        val merged = mutableListOf<IntRange>()
+        for (range in ranges.sortedBy { it.first }) {
+            val previous = merged.lastOrNull()
+            if (previous != null && range.first <= previous.last) {
+                merged[merged.lastIndex] = previous.first..maxOf(previous.last, range.last)
+            } else merged += range
+        }
+        return merged
     }
 }
 

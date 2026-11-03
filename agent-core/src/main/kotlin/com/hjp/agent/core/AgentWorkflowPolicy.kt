@@ -285,7 +285,9 @@ class AgentWorkflowSession internal constructor(
     fun normalizeArguments(call: ModelToolCall, contract: ToolContract): ModelToolCall {
         return when (contract.modelName) {
             CREATE_CALENDAR_EVENT -> normalizeVerifiedCalendarAttendee(
-                normalizeCalendarDateTimes(call),
+                normalizeStandaloneCalendarAttendees(
+                    normalizeExplicitCalendarDuration(normalizeCalendarDateTimes(call)),
+                ),
             )
             UPDATE_BUSINESS_CARD -> normalizeUpdateClearFields(call)
             OPEN_COMPOSE -> normalizeVerifiedComposeRecipient(
@@ -300,6 +302,17 @@ class AgentWorkflowSession internal constructor(
     }
 
 
+    /** No person or address in this request means no calendar attendee is authorized. */
+    private fun normalizeStandaloneCalendarAttendees(call: ModelToolCall): ModelToolCall {
+        if (!calendarIntent || contactTarget() || contactReferenceRequested() || directEmails.isNotEmpty()) return call
+        if (call.arguments["attendee_emails"] !is JsonArray) return call
+        return call.copy(arguments = buildJsonObject {
+            call.arguments.forEach { (key, value) ->
+                if (key == "attendee_emails") put(key, JsonArray(emptyList())) else put(key, value)
+            }
+        })
+    }
+
     private fun normalizeCalendarDateTimes(call: ModelToolCall): ModelToolCall {
         if (!calendarArgumentOwnershipEligible()) return normalizeCalendarDateTimesLegacy(call)
         val expected = expectedDate()?.let { date -> expectedTime()?.let { time -> LocalDateTime.of(date, time).toString() } }
@@ -308,6 +321,31 @@ class AgentWorkflowSession internal constructor(
             call.arguments.forEach { (key, value) -> if (key == "start_time") put(key, expected) else put(key, value) }
         }
         return call.copy(arguments = arguments)
+    }
+
+    /** A stated duration owns the end slot; model defaults must not replace it with one hour. */
+    private fun normalizeExplicitCalendarDuration(call: ModelToolCall): ModelToolCall {
+        val canonicalStart = call.arguments.string("start_time")
+            ?.let(LocalDateTimeCanonicalizer::canonicalOrNull) ?: return call
+        val start = runCatching { LocalDateTime.parse(canonicalStart) }.getOrNull() ?: return call
+        val end = explicitCalendarEnd(start) ?: return call
+        // Preserve malformed datetime failures rather than laundering invalid model arguments.
+        val rawEnd = call.arguments.string("end_time")
+        if (rawEnd != null && LocalDateTimeCanonicalizer.canonicalOrNull(rawEnd) == null) return call
+        return call.copy(arguments = buildJsonObject {
+            call.arguments.forEach { (key, value) -> if (key != "end_time") put(key, value) }
+            put("end_time", end.toString())
+        })
+    }
+
+    private fun explicitCalendarEnd(start: LocalDateTime): LocalDateTime? {
+        if (!calendarIntent || !calendarStartProvided || (relativeDateIntent && currentDate == null)) return null
+        val minutes = CalendarDurationIntent.singleMinutes(userText) ?: return null
+        val date = expectedDate() ?: return null
+        val time = expectedTime() ?: return null
+        // Duration arithmetic cannot authorize an ungrounded or differently timed start.
+        if (start != LocalDateTime.of(date, time)) return null
+        return start.plusMinutes(minutes)
     }
 
     private fun calendarArgumentOwnershipEligible(): Boolean =
@@ -671,20 +709,21 @@ class AgentWorkflowSession internal constructor(
         )
     }
 
-    /** Admit exactly one verified email contact read without asking the model to recreate it. */
+    /** Admit the requested channel's fresh read only while compose execution is still owed. */
     fun deterministicComposePrerequisiteCall(): ModelToolCall? {
-        if (!composeIntent || !hasExplicitComposeExecution() || !trustedSessionContactTarget) return null
+        if (pendingTerminalTool() != OPEN_COMPOSE || !trustedSessionContactTarget) return null
         val cardId = searchResultIds?.singleOrNull()?.takeIf(String::isNotBlank) ?: return null
+        val purpose = requiredFreshReadPurpose()
         // The read is complete even when the card proves that no usable address exists. Retrying
         // the same get_contact can never manufacture an address and only trips duplicate-call
         // protection after the gateway has already produced the correct missing-field answer.
-        if (selectedContactPurpose == "email" && selectedContact?.string("card_id") == cardId) return null
+        if (selectedContactPurpose == purpose && selectedContact?.string("card_id") == cardId) return null
         return ModelToolCall(
             callId = "policy-compose-prerequisite",
             modelToolName = GET_CONTACT,
             arguments = buildJsonObject {
                 put("card_id", cardId)
-                put("purpose", "email")
+                put("purpose", purpose)
             },
         )
     }
@@ -1079,9 +1118,11 @@ class AgentWorkflowSession internal constructor(
         val date = expectedDate() ?: return null
         val time = expectedTime() ?: return null
         val name = contact.string("name")?.takeIf(String::isNotBlank) ?: return null
+        val start = LocalDateTime.of(date, time)
         return buildJsonObject {
             put("title", "${name}님과 일정")
-            put("start_time", LocalDateTime.of(date, time).toString())
+            put("start_time", start.toString())
+            explicitCalendarEnd(start)?.let { put("end_time", it.toString()) }
             putJsonArray("attendee_emails") { add(JsonPrimitive(email)) }
         }
     }
@@ -1301,15 +1342,17 @@ class AgentWorkflowSession internal constructor(
                 )
             }
         }
+        val attendees = (call.arguments["attendee_emails"] as? JsonArray)
+            .orEmpty().mapNotNull { (it as? JsonPrimitive)?.content?.lowercase() }
+        val allowedAttendees = directEmails.toMutableSet()
         if (contactTarget()) {
             val contact = selectedContact ?: return contactStageRejection(requiredFreshReadPurpose())
-            val verifiedEmail = contact.string("email")?.takeIf(::isValidEmail)
+            val verifiedEmail = contact.string("email")?.lowercase()?.takeIf(::isValidEmail)
                 ?: return reject(
                     WorkflowRejectReason.CONTACT_VALUE_NOT_VERIFIED,
                     "조회한 연락처에 유효한 이메일 주소가 없습니다.",
                 )
-            val attendees = (call.arguments["attendee_emails"] as? JsonArray)
-                .orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
+            allowedAttendees += verifiedEmail
             if (verifiedEmail !in attendees) {
                 return reject(
                     WorkflowRejectReason.CONTACT_VALUE_NOT_VERIFIED,
@@ -1317,6 +1360,13 @@ class AgentWorkflowSession internal constructor(
                     setOf(CREATE_CALENDAR_EVENT),
                 )
             }
+        }
+        if (attendees.any { it !in allowedAttendees }) {
+            return reject(
+                WorkflowRejectReason.CONTACT_VALUE_NOT_VERIFIED,
+                "이번 요청에서 지정하지 않은 참석자 이메일은 일정에 추가할 수 없습니다.",
+                setOf(CREATE_CALENDAR_EVENT),
+            )
         }
         return WorkflowValidationResult.Allow
     }
