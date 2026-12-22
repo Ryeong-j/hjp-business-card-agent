@@ -183,7 +183,7 @@ Gemma 4 E2B(LiteRT-LM)가 질문에 맞는 도구를 고릅니다.
 - 검색 A/B는 합성 5,000장·질의 150개로 비교했습니다. 전화번호 질의는 의미 검색을 빼서 P@5가 0.233에서 1.000이 됐습니다.
 - 평가셋은 동명이인 비율을 51.4%에서 3.2%로 낮추고, 이메일 도메인을 회사명에서 만들고, 주소의 시·도와 시군구를 맞췄습니다. 빌드할 때 자동 검사가 돕니다.
 - KIE 어휘 축소본은 팀 OCR 트랙이 만든 모델입니다. 들여오면서 분류기 헤드·인코더 텐서가 원본과 비트 단위로 같은지 확인했습니다.
-- 통합 전에는 합성 명함 생성기 초안([`early-dataset-generator/`](early-dataset-generator/), 2026.04)과 검색 조회 계층 첫 버전([`search_check`](https://github.com/HJP-limited/ryeong/commit/2b34b120de7d33c0abfcd6540952bb2a8363d408), 2026.06)을 작성했습니다. 생성기 초안은 최종 학습 데이터 생성에 쓰이지 않았고, 검색 코드는 통합본의 첫 검색 코드가 됐습니다.
+- 통합 전에 작성한 검색 조회 계층 첫 버전([`search_check`](https://github.com/HJP-limited/ryeong/commit/2b34b120de7d33c0abfcd6540952bb2a8363d408), 2026.06)이 통합본의 첫 검색 코드가 됐습니다.
 
 ### 문제 해결 사례
 
@@ -305,7 +305,6 @@ Human AI Studio Festival 2026에서 우수상을 받았습니다.
 | `data/` | 합성 명함 데이터(평가 기준 `cards_eval1000.json`)와 사전 계산 벡터 |
 | `benchmark_final50_v3/` | 멀티턴 고정 챌린지 셋과 채점 스크립트 |
 | `tools/` | KIE ONNX 변환·검증, 에이전트 평가셋 |
-| `early-dataset-generator/` | 2026.04에 작성한 합성 명함 생성기 초안과 사양서<br>`HJP-limited/ryeong`의 `4/29` 브랜치를 커밋 기록째 가져옴<br>최종 학습 데이터 생성에는 쓰지 않음 |
 | `docs/` | 성능 지표, 검색 구조, 통합 인수인계, 시연 안내, README 그림 |
 
 ---
@@ -371,7 +370,7 @@ python scripts/eval_multiturn.py    # 멀티턴 1~3층 (dry-run)
 |---|---|
 | [HJP-limited/integration](https://github.com/HJP-limited/integration) | 통합 원본입니다.<br>`dev` 브랜치를 커밋 기록째 가져왔습니다. |
 | [HJP-limited/HJP_dataset_gen_by_v1](https://github.com/HJP-limited/HJP_dataset_gen_by_v1) | `Agent_0910` 브랜치에서 에이전트·도구 계층을 들여왔습니다.<br>`master`의 초기 생성기(라벨 11종)는 최종 데이터(15종)와<br>체계가 달라 넣지 않았습니다. |
-| [HJP-limited/ryeong](https://github.com/HJP-limited/ryeong) | 정성령의 통합 전 작업 저장소입니다.<br>`search_check`의 검색 코드가 통합본 첫 검색 코드가 됐습니다.<br>`4/29` 브랜치는 `early-dataset-generator/`로 들여왔습니다. |
+| [HJP-limited/ryeong](https://github.com/HJP-limited/ryeong) | 정성령의 통합 전 작업 저장소입니다.<br>`search_check`의 검색 코드가 통합본 첫 검색 코드가 됐습니다. |
 | `HJP-limited/HJP_limitededition`<br>(비공개) | 합성 데이터 생성기(Data_Gen)와 OCR 평가·KIE 학습 코드입니다.<br>학습된 KIE 모델과 합성 명함 라벨만 쓰고,<br>코드는 팀 동의 없이 옮기지 않았습니다. |
 | `HJP-limited/ymj` (비공개) | 팀원 작업 저장소입니다.<br>Final50 v3 셋을 `benchmark_final50_v3/`로 들여왔습니다. |
 
