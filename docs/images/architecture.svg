@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1222" height="615" viewBox="0 0 1222 615" font-family="Pretendard, &#x27;Apple SD Gothic Neo&#x27;, &#x27;Malgun Gothic&#x27;, &#x27;Noto Sans KR&#x27;, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/></marker><marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563EB"/></marker><filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#0F172A" flood-opacity="0.07"/></filter></defs>
+<rect x="0.5" y="0.5" width="1221" height="614" rx="16" fill="#FFFFFF" stroke="#E5E7EB"/>
+<text x="28" y="48" font-size="20" font-weight="700" fill="#0F172A">HJP 한정판 시스템 구조</text>
+<text x="28" y="72" font-size="13" fill="#64748B">명함 등록 → 저장 → 하이브리드 검색 → 멀티턴 에이전트 → 작성 화면을 모두 기기 안에서 처리</text>
+<rect x="28.0" y="90.0" width="861.9" height="145.0" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="42.0" y="111.0" font-size="13" font-weight="700" fill="#334155">① 명함 등록 · :core-ocr</text>
+<rect x="945.9" y="90.0" width="248.1" height="306.0" rx="14" fill="#F2F7FE" stroke="#D3E3F8"/>
+<text x="959.9" y="111.0" font-size="13" font-weight="700" fill="#1E4E8C">② 저장 · 검색 · :search-core</text>
+<rect x="28.0" y="257.0" width="861.9" height="139.0" rx="14" fill="#F2F7FE" stroke="#D3E3F8"/>
+<text x="42.0" y="278.0" font-size="13" font-weight="700" fill="#1E4E8C">③ 대화 · :agent-core</text>
+<rect x="945.9" y="418.0" width="248.1" height="139.0" rx="14" fill="#F1FAF4" stroke="#CBEBD6"/>
+<text x="959.9" y="439.0" font-size="13" font-weight="700" fill="#17663A">④ 결과</text>
+<rect x="28.0" y="418.0" width="861.9" height="139.0" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="42.0" y="439.0" font-size="13" font-weight="700" fill="#334155">검증 · 시연 — 같은 Kotlin 코드를 노트북과 실기기에서 실행</text>
+<path d="M 230.8 177.5 L 286.8 177.5" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 459.8 177.5 L 515.8 177.5" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 659.9 177.5 L 715.9 177.5" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 873.9 177.5 L 961.9 177.5" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 230.8 341.5 L 286.8 341.5" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 459.8 341.5 L 515.8 341.5" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 659.9 341.5 L 715.9 341.5" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 873.9 341.5 L 961.9 341.5" fill="none" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arrA)"/>
+<path d="M 1069.9 303.0 L 1069.9 219.0" fill="none" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arrA)"/>
+<path d="M 873.9 341.5 L 915.9 341.5 Q 924.9 341.5 924.9 350.5 L 924.9 493.5 Q 924.9 502.5 933.9 502.5 L 961.9 502.5" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="44.0" y="147.5" width="186.8" height="60.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="137.4" y="173.5" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">명함 촬영 · 선택</text>
+<text x="137.4" y="191.5" text-anchor="middle" font-size="12" fill="#64748B">카메라 · 갤러리</text>
+<rect x="286.8" y="139.0" width="173.0" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="373.3" y="165.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">PP-OCRv5 검출·인식</text>
+<text x="373.3" y="183.0" text-anchor="middle" font-size="12" fill="#64748B">ONNX Runtime</text>
+<text x="373.3" y="200.0" text-anchor="middle" font-size="12" fill="#64748B">글줄 방향 보정</text>
+<rect x="515.8" y="139.0" width="144.1" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="587.8" y="165.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">MiniLM KIE</text>
+<text x="587.8" y="183.0" text-anchor="middle" font-size="12" fill="#64748B">15개 항목 분류</text>
+<text x="587.8" y="200.0" text-anchor="middle" font-size="12" fill="#64748B">int8 ONNX</text>
+<rect x="715.9" y="139.0" width="158.0" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="794.9" y="165.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">확인 후 저장</text>
+<text x="794.9" y="183.0" text-anchor="middle" font-size="12" fill="#64748B">사용자 수정 · 승인</text>
+<text x="794.9" y="200.0" text-anchor="middle" font-size="12" fill="#64748B">저장 즉시 임베딩</text>
+<path d="M 961.9 142.0 A 108.0 6 0 0 1 1177.9 142.0 L 1177.9 213.0 A 108.0 6 0 0 1 961.9 213.0 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<path d="M 961.9 142.0 A 108.0 6 0 0 0 1177.9 142.0" fill="none" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="1069.9" y="172.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Room · SQLite</text>
+<text x="1069.9" y="190.0" text-anchor="middle" font-size="12" fill="#64748B">명함 · FTS4 색인</text>
+<text x="1069.9" y="207.0" text-anchor="middle" font-size="12" fill="#64748B">768차원 벡터</text>
+<rect x="961.9" y="303.0" width="216.1" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="1069.9" y="329.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">하이브리드 검색</text>
+<text x="1069.9" y="347.0" text-anchor="middle" font-size="12" fill="#64748B">FTS4 4단계 + EmbeddingGemma</text>
+<text x="1069.9" y="364.0" text-anchor="middle" font-size="12" fill="#64748B">RRF(k=60) · 필드 조건 · 기권</text>
+<rect x="44.0" y="311.5" width="186.8" height="60.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="137.4" y="337.5" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">자연어 질문</text>
+<text x="137.4" y="355.5" text-anchor="middle" font-size="12" fill="#64748B">&quot;그 사람 회사는?&quot;</text>
+<rect x="286.8" y="303.0" width="173.0" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="373.3" y="329.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">턴 라우터 · 세션</text>
+<text x="373.3" y="347.0" text-anchor="middle" font-size="12" fill="#64748B">지시어 · 순서 · 정정 판정</text>
+<text x="373.3" y="364.0" text-anchor="middle" font-size="12" fill="#64748B">개수 · 빈 칸은 코드가 답변</text>
+<rect x="515.8" y="303.0" width="144.1" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="587.8" y="329.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">Gemma 4 E2B</text>
+<text x="587.8" y="347.0" text-anchor="middle" font-size="12" fill="#64748B">LiteRT-LM</text>
+<text x="587.8" y="364.0" text-anchor="middle" font-size="12" fill="#64748B">도구 선택 · 답변 생성</text>
+<rect x="715.9" y="303.0" width="158.0" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="794.9" y="329.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">도구 7종</text>
+<text x="794.9" y="347.0" text-anchor="middle" font-size="12" fill="#64748B">명함 4 · 날짜 1 · 작성 2</text>
+<text x="794.9" y="364.0" text-anchor="middle" font-size="12" fill="#64748B">도구 연쇄 검증</text>
+<rect x="961.9" y="464.0" width="216.1" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="1069.9" y="490.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">작성 화면 (Intent)</text>
+<text x="1069.9" y="508.0" text-anchor="middle" font-size="12" fill="#64748B">메일 · 문자 · 일정 초안</text>
+<text x="1069.9" y="525.0" text-anchor="middle" font-size="12" fill="#64748B">전송 · 등록은 사용자</text>
+<rect x="44.0" y="464.0" width="186.8" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="137.4" y="490.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">노트북 러너</text>
+<text x="137.4" y="508.0" text-anchor="middle" font-size="12" fill="#64748B">:desktop · 브라우저 시연</text>
+<text x="137.4" y="525.0" text-anchor="middle" font-size="12" fill="#64748B">SQLite FTS4 · ONNX 임베딩</text>
+<rect x="286.8" y="464.0" width="173.0" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="373.3" y="490.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">평가 스크립트</text>
+<text x="373.3" y="508.0" text-anchor="middle" font-size="12" fill="#64748B">검색 317문항</text>
+<text x="373.3" y="525.0" text-anchor="middle" font-size="12" fill="#64748B">멀티턴 386턴 · Final50</text>
+<rect x="515.8" y="464.0" width="144.1" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="587.8" y="490.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">실기기 검증</text>
+<text x="587.8" y="508.0" text-anchor="middle" font-size="12" fill="#64748B">갤럭시 S21</text>
+<text x="587.8" y="525.0" text-anchor="middle" font-size="12" fill="#64748B">설치 스크립트</text>
+<rect x="715.9" y="464.0" width="158.0" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="794.9" y="490.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">모델 준비</text>
+<text x="794.9" y="508.0" text-anchor="middle" font-size="12" fill="#64748B">임베딩 모델 APK 내장</text>
+<text x="794.9" y="525.0" text-anchor="middle" font-size="12" fill="#64748B">Gemma 앱 안 다운로드</text>
+<rect x="1052.6" y="251.0" width="34.5" height="20" rx="10" fill="#FFFFFF" stroke="#E5E7EB"/><text x="1069.9" y="265.0" text-anchor="middle" font-size="11.5" fill="#475569">조회</text>
+<rect x="28" y="568" width="22" height="14" rx="4" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.6"/>
+<text x="58" y="579" font-size="12.0" fill="#64748B">담당 영역</text>
+</svg>

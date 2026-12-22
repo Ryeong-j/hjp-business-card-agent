@@ -1,93 +1,242 @@
-# HJP 한정판 — 기기 안에서 도는 AI 명함 관리 앱 (OCR · 하이브리드 검색 · 멀티턴 에이전트)
+<h1 align="center">HJP 한정판 · 온디바이스 AI 명함 앱</h1>
 
-> 🏆 Human AI Studio Festival 2026 우수상 · 📅 2026.06 – 2026.11 (이 저장소 커밋 기준) · 🏫 상명대학교 휴먼AI공학전공 캡스톤디자인 · 👥 팀 한정판(HJP) 5명
+<p align="center">명함 인식부터 검색·메일 작성까지 기기 안에서 처리하는 Android 앱</p>
 
-## 프로젝트 소개
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="시스템 구조" width="880">
+</p>
 
-명함에는 이름·회사·전화번호·이메일 같은 개인정보가 들어 있습니다. 그런데 기존 명함 앱은 사진을 서버로 보내 인식하고 클라우드에 저장하는 경우가 많고, 글자를 읽어 연락처에 넣는 데서 끝나서 "그 사람한테 메일 써 줘" 같은 후속 업무로 이어지지 않습니다.
+| 수상 | 기간 | 인원 | 구분 |
+|:---:|:---:|:---:|:---:|
+| 🏆 Human AI Studio Festival 2026 우수상 | 2026.03 ~ 2026.11 | 5명 | 상명대학교 휴먼AI공학전공 캡스톤디자인 |
 
-HJP는 명함 촬영 → 글자 인식(OCR)과 항목 분류(KIE) → 저장 → 자연어 검색 → 대화형 후속 질문 → 메일·문자·일정 작성 화면 연결까지를 **Android 기기 안에서** 처리합니다. 모델을 한 번 준비하면 네트워크 없이 동작합니다.
+## 목차
 
-이 저장소는 따로 개발하던 세 트랙(OCR · 검색 · 멀티턴 에이전트)을 하나로 합친 통합본입니다. 같은 Kotlin 코드를 노트북 러너에서도 돌려서 휴대폰 없이 검증하고 시연할 수 있습니다.
+1. [프로젝트 개요](#1-프로젝트-개요)
+2. [시스템 구조](#2-시스템-구조)
+3. [핵심 기능 상세](#3-핵심-기능-상세)
+4. [담당 역할](#4-담당-역할)
+5. [기술 스택](#5-기술-스택)
+6. [성과](#6-성과)
+7. [프로젝트 구조](#7-프로젝트-구조)
+8. [실행 방법](#8-실행-방법)
+9. [출처와 관련 저장소](#9-출처와-관련-저장소)
 
-## 주요 기능
+---
 
-- **명함 인식**: 촬영하거나 갤러리에서 고른 사진을 PP-OCRv5로 검출·인식(ONNX Runtime)하고, 글줄 방향 분류기로 뒤집힌 글줄을 바로 세웁니다. MiniLM KIE 분류기가 이름·회사·직함·연락처 같은 항목으로 나누고, 사용자가 확인한 뒤 저장합니다.
-- **하이브리드 검색**: Room FTS4 키워드 검색(정확 구문 → 전체 단어 → 접두어 → LIKE+동의어, 4단계)과 EmbeddingGemma-300M(768차원) 의미 검색을 RRF(k=60)로 합칩니다.
-  - 전화번호·이메일 질의는 의미 검색을 빼고 키워드로만 찾습니다.
-  - 질문에서 이름·지역·직함 조건을 읽어 결과를 거르거나 정렬합니다.
-  - 데이터에 없는 이름이나 지역을 물으면 결과를 지어내지 않고 "없다"고 답합니다(기권).
-- **멀티턴 에이전트**: Gemma 4 E2B(LiteRT-LM)가 도구 7종(`search_contacts`, `get_contact`, `count_contacts`, `update_business_card`, `get_current_datetime`, `create_calendar_event`, `open_compose`) 가운데 하나를 고릅니다.
-  - "그 사람 회사는?" 같은 대명사·생략형 후속 질문, "두 번째 사람", "처음에 물어본 사람" 같은 순서 지시, "A씨 말고 B씨" 같은 정정을 이어서 처리합니다.
-  - 명함 상세 항목과 개수 질문은 도구 결과에서 코드가 바로 답을 만듭니다. 비어 있는 항목은 "정보가 없습니다"라고 답해서, 모델이 옆 칸 값으로 채워 넣지 못하게 합니다.
-- **사용자 확인 원칙**: 메일·문자·일정은 작성 화면(초안)을 여는 데까지만 하고, 실제 발송·등록은 사용자가 합니다. 명함 수정도 변경 전후 값을 보여 주고 승인을 받은 뒤에 반영합니다.
-- **노트북 브라우저 데모**: 앱과 같은 에이전트 커널·도구·검색 코드에 실제 Gemma(Python LiteRT-LM)·ONNX 임베딩·OCR/KIE를 붙여 브라우저에서 시연합니다. 명함 등록·수정·검색·대화와 작성함(`.eml`/`.txt`/`.ics` 저장)을 제공합니다.
-- **평가 도구**: 검색(`scripts/eval_search.py`), 멀티턴(`scripts/eval_multiturn.py`), 고정 챌린지 셋(`benchmark_final50_v3/`) 평가 스크립트가 들어 있습니다.
+## 1. 프로젝트 개요
 
-## 시스템 구조
+- [목차로 돌아가기](#목차)
 
-```mermaid
-flowchart LR
-    subgraph REG["① 명함 등록 — :core-ocr"]
-        direction TB
-        A["촬영 / 갤러리"] --> B["PP-OCRv5 검출·인식"]
-        B --> C["글줄 방향 분류"]
-        C --> D["MiniLM KIE 항목 분류"]
-        D --> E["사용자 확인 후 저장"]
-    end
+명함에는 이름·회사·전화번호·이메일 같은 개인정보가 들어 있습니다. 기존 명함 앱에는 다음 한계가 있었습니다.
 
-    subgraph CHAT["② 대화 — :agent-core"]
-        direction TB
-        Q["자연어 질문"] --> R["DeterministicTurnRouter<br/>되짚기 · 지시어 · 정정 선판정"]
-        R --> G["Gemma 4 E2B · LiteRT-LM<br/>도구 선택"]
-        G --> T1["search_contacts · get_contact<br/>count_contacts · update_business_card"]
-        G --> T2["open_compose · create_calendar_event<br/>get_current_datetime"]
-        T1 --> W["AgentWorkflowPolicy<br/>도구 연쇄 검증"]
-        T2 --> W
-        W --> ANS["답변 + 근거 명함"]
-    end
-
-    E --> DB[("Room / SQLite<br/>명함 · FTS4 색인 · 768차원 벡터")]
-    T1 <--> S["하이브리드 검색 — :search-core<br/>FTS4 4단계 + EmbeddingGemma<br/>→ RRF(k=60) → 필드 조건 · 기권"]
-    S <--> DB
-```
-
-- **규칙은 한 벌만 둡니다.** 검색·라우팅·OCR 규칙은 화면이 없는 순수 Kotlin/Java 모듈에 두고, 앱(`:app`)과 노트북 러너(`:desktop`)가 같은 코드를 씁니다. 저장소·임베더·모델·자산은 인터페이스로 주입합니다.
-- **노트북 결과가 폰 결과를 대신할 수 있게 맞췄습니다.** 노트북 러너도 SQLite에서 같은 SQL·같은 FTS4 설정을 씁니다. 다만 Android의 EmbeddingGemma(TFLite + AI Edge RAG SDK)는 arm64 전용이라, 노트북은 ONNX export를 씁니다.
-- **화면과 채팅이 같은 검색을 씁니다.** 목록에서 찾은 사람과 채팅에서 찾은 사람이 달라지지 않도록, 화면도 도구와 같은 저장소 인스턴스를 봅니다.
-
-## 기술 스택
-
-| 영역 | 기술 |
+| 문제 | 설명 |
 |---|---|
-| Android 앱 | Kotlin 2.2, Jetpack Compose (Material3), Room 2.8 (SQLite FTS4), AGP 9.2, compileSdk 36 / minSdk 24 |
-| OCR · KIE | PaddleOCR PP-OCRv5 검출·인식, PP-LCNet 글줄 방향 분류, MiniLM KIE 분류기(int8 ONNX), ONNX Runtime 1.22 + onnxruntime-extensions, OpenCV |
-| 검색 | Room FTS4 (`unicode61`, prefix 2·3·4), EmbeddingGemma-300M (Android: TFLite + Google AI Edge RAG SDK 0.3.0 / PC: ONNX), Reciprocal Rank Fusion |
-| LLM · 에이전트 | Gemma 4 E2B, LiteRT-LM 0.16.1, kotlinx-serialization, Kotlin Coroutines |
-| 노트북 러너 | JVM(Java 21), SQLite JDBC, ONNX Runtime(JVM), Python LiteRT-LM 브리지, 브라우저 UI |
-| 평가 | Python 평가 스크립트, sentence-transformers(검색 평가의 질의 임베딩) |
+| 개인정보 전송 | 명함 사진을 서버로 보내 인식하고 클라우드에 저장하는 방식이 많습니다. |
+| 인식에서 끝나는 기능 | 글자를 읽어 연락처에 넣는 데서 끝나고, 자연어로 다시 찾기 어렵습니다. |
+| 분리된 후속 업무 | 사람을 찾은 뒤 메일·일정 작성은 다른 앱에서 따로 해야 합니다. |
 
-## 결과
+HJP는 명함 촬영, 글자 인식(OCR)과 항목 분류(KIE), 저장, 자연어 검색, 대화형 후속 질문, 메일·문자·일정 작성 화면 연결까지를 **Android 기기 안에서** 처리합니다. 모델을 한 번 준비하면 네트워크 없이 동작합니다.
 
-- 🏆 **Human AI Studio Festival 2026 우수상**
+이 저장소는 따로 개발하던 세 트랙(OCR·검색·멀티턴 에이전트)을 하나로 합친 통합본입니다. 같은 Kotlin 코드를 노트북 러너에서도 실행해 휴대폰 없이 검증하고 시연할 수 있습니다.
 
-> 아래 검색·멀티턴·실기기 수치는 **2026년 8월~9월 초, 통합 전 검색·멀티턴 스택**에서 잰 값입니다(근거: [`docs/성능지표.md`](docs/성능지표.md), [`docs/성능지표_2026-09-08.md`](docs/성능지표_2026-09-08.md)). 9월에 에이전트 커널(Agent_0910)로 옮긴 뒤 같은 평가셋으로 다시 잰 기록은 이 저장소에 없습니다.
+<p align="center">
+  <img src="docs/images/app_screens.png" alt="앱 화면: 홈, 명함 촬영, 명함 목록, 명함 상세, 채팅" width="880">
+</p>
+<p align="center">왼쪽부터 홈 · 명함 촬영 · 명함 목록 · 명함 상세 · 채팅 (합성 명함 1,000장 탑재)</p>
 
-**검색** — `scripts/eval_search.py`, 합성 명함 1,000장 · LLM 미사용
+### 팀 구성
+
+| 이름 | 담당 |
+|---|---|
+| 정성령 (본인) | 하이브리드 검색, 평가 데이터·평가 도구, 멀티턴 대화 처리, 세 트랙 통합, 노트북 데모 |
+| 이*정 (팀장) | AI Agent 설계, 에이전트 도구 시스템 초기 구현(일정·작성 도구) |
+| 정*민 | OCR·KIE 파인튜닝, 하이브리드 검색 모듈 초기 구현, 멀티턴 고정 셋(Final50 v3) 제작 |
+| 한*범 | OCR 고도화·KIE 파인튜닝, OCR 웹앱 제작 |
+| 한*별 | 최종 데이터셋 구축, 에이전트·도구 계층(`Agent_0910`) 작성, 앱 테마·AI 시작 흐름 |
+
+역할은 학기말 발표자료의 역할분담과 저장소 커밋 기록을 함께 보고 정리했습니다.
+
+---
+
+## 2. 시스템 구조
+
+- [목차로 돌아가기](#목차)
+
+맨 위 그림이 앱 안의 처리 흐름이고, 파란 테두리가 담당 영역입니다.
+
+| 단계 | 처리 | 사용 기술 |
+|:---:|---|---|
+| ① 등록 | 글줄 검출·인식 → 15개 항목 분류 → 확인 후 저장 | PP-OCRv5, MiniLM KIE |
+| ② 검색 | FTS4 색인·768차원 벡터 저장, 두 검색 결과 융합 | Room FTS4, EmbeddingGemma, RRF |
+| ③ 대화 | 턴 라우터 선판정 → Gemma 도구 선택 → 정책 검증 | Gemma 4 E2B, LiteRT-LM |
+| ④ 결과 | 메일·문자·일정 작성 화면(초안)까지만 열기 | Android Intent |
+
+### 설계 원칙
+
+- **규칙은 한 벌만 둡니다.** 검색·라우팅·OCR 규칙은 화면이 없는 Kotlin/Java 모듈에 두고, 앱(`:app`)과 노트북 러너(`:desktop`)가 같은 코드를 씁니다.
+- **노트북 결과가 폰 결과를 대신하게 맞췄습니다.** 노트북 러너도 SQLite에서 같은 SQL과 FTS4 설정을 씁니다. EmbeddingGemma TFLite가 arm64 전용이라 노트북만 ONNX 변환본을 씁니다.
+- **화면과 채팅이 같은 검색을 씁니다.** 목록과 채팅이 같은 저장소 인스턴스를 봐서, 두 곳에서 찾은 사람이 달라지지 않습니다.
+
+### OCR 학습 데이터 파이프라인
+
+<p align="center">
+  <img src="docs/images/data_pipeline.svg" alt="OCR 학습 데이터와 평가 데이터 흐름" width="880">
+</p>
+
+OCR·KIE 모델과 검색 평가 데이터는 팀이 만든 합성 명함 생성기(Data_Gen)에서 나왔습니다. 생성기와 OCR 학습 코드는 팀 비공개 저장소 `HJP-limited/HJP_limitededition`에 있어 이 저장소로 옮기지 않았습니다. 이 저장소는 학습된 모델(ONNX)과 라벨 체계를 씁니다.
+
+| 단계 | 처리 | 근거 수치 |
+|---|---|---|
+| 합성 명함 생성 | 이름·회사·주소를 만들어 템플릿에 그리고 글자 영역 라벨 저장 | 5,000장 단위, 검증 게이트 14/14 |
+| OCR 검출·인식 | 공개 사전학습 PP-OCRv5 mobile을 합성 500장으로 평가 | 검출 F1 84.24% |
+| KIE 미세조정 | MiniLM-L12 + 15개 항목 분류 헤드, 학습 400 / 시험 100장 | 정확도 97.96% |
+| 온디바이스 변환 | int8 양자화 후 쓰지 않는 다국어 어휘 제거 | 118.3MB → 36.6MB |
+| 평가 데이터 (담당) | 5,000장 → 1,000장 정제, 같은 카드로 명함 이미지 재생성 | 동명이인 51.4% → 3.2% |
+
+- 이름은 통계청 성씨 분포를 따르고, 회사명은 DART 회사명을 조각내 다시 조합하고, 주소는 도로명주소 자료에서 뽑습니다. 이를 Pillow 템플릿에 OFL 한글 폰트 11종·로고·종이 질감과 함께 그립니다.
+- OCR 인식 모델은 다시 학습하지 않고 공개 가중치를 썼습니다. KIE 정확도는 시험 100장의 OCR 출력 834줄 기준입니다(규칙 기반 85.25%).
+- OCR·KIE 수치는 합성 명함으로 잰 값이며, 실제 촬영 명함의 정량 평가는 없습니다.
+
+---
+
+## 3. 핵심 기능 상세
+
+- [목차로 돌아가기](#목차)
+
+### 3-1. 명함 인식 (OCR · KIE)
+
+- 촬영하거나 갤러리에서 고른 사진에서 PP-OCRv5가 글줄을 검출하고 읽습니다.
+- 글줄 방향 분류기가 뒤집힌 글줄을 바로 세웁니다. 짧은 글줄에서는 틀린 판정을 높은 확신으로 내서, 가로세로비 6 이상인 글줄에만 적용합니다.
+- MiniLM KIE가 이름·회사·직함·연락처 등 15개 항목으로 나누고, 사용자가 확인한 뒤 저장합니다.
+- 분류기와 토크나이저는 한 벌로 써야 합니다. 앱이 시작할 때 확인 문장(`010-1234-5678` → `mobile`)으로 짝이 맞는지 검사합니다.
+
+### 3-2. 하이브리드 검색
+
+| 단계 | 처리 |
+|---|---|
+| 질의 분석 | 조사·존칭·불용어를 떼고 전화번호 숫자를 뽑습니다(`QueryAnalyzer`). |
+| 키워드 검색 | Room FTS4에서 정확 구문 → 전체 단어 → 접두어 → LIKE+동의어 순서로 찾습니다. |
+| 의미 검색 | EmbeddingGemma-300M의 768차원 벡터로 뜻이 가까운 명함을 찾습니다. |
+| 융합 | 두 결과를 RRF(k=60)로 합칩니다. 전화번호·이메일 질의는 의미 검색을 뺍니다. |
+| 필드 조건 | 이름·지역 조건은 결과를 거르고, 직함만 있으면 정확히 일치하는 사람을 앞으로 올립니다. |
+| 기권 | 데이터에 없는 이름이나 지역을 지목하면 결과를 지어내지 않고 "없다"고 답합니다. |
+
+### 3-3. 멀티턴 에이전트와 도구 7종
+
+Gemma 4 E2B(LiteRT-LM)가 질문에 맞는 도구를 고릅니다.
+
+| 분류 | 도구 | 하는 일 |
+|---|---|---|
+| 명함 | `search_contacts`, `get_contact`, `count_contacts`, `update_business_card` | 검색, 상세 조회, 조건별 개수, 명함 수정 |
+| 날짜 | `get_current_datetime` | "내일 3시" 같은 상대 날짜 계산 |
+| 작성 | `create_calendar_event`, `open_compose` | 일정·메일·문자 작성 화면 열기 |
+
+이어지는 대화는 다음처럼 처리합니다.
+
+| 유형 | 예시 | 처리 |
+|---|---|---|
+| 대명사·생략 | "그 사람 회사는?", "주소는?" | 직전에 다룬 인물을 대상으로 답합니다. |
+| 순서 지시 | "두 번째 사람", "처음에 물어본 사람" | 직전 결과나 대화 순서로 대상을 정합니다. |
+| 정정 | "A씨 말고 B씨" | 정정 표지 뒤의 이름만 남깁니다. |
+| 개수·빈 칸 | "판교에 몇 명이야?" | 도구 결과로 코드가 바로 답합니다. |
+
+비어 있는 항목을 물으면 코드가 "정보가 없습니다"라고 답해, 모델이 옆 칸 값으로 채우지 못하게 합니다.
+
+### 3-4. 사용자 확인 원칙
+
+메일·문자·일정은 작성 화면(초안)을 여는 데까지만 하고, 실제 발송과 등록은 사용자가 합니다. 명함 수정도 변경 전후 값을 보여 주고 승인을 받은 뒤 반영합니다.
+
+### 3-5. 노트북 브라우저 데모
+
+앱과 같은 에이전트 커널·도구·검색 코드에 실제 Gemma(Python LiteRT-LM)·ONNX 임베딩·OCR/KIE를 붙여 브라우저에서 시연합니다. 명함 등록·수정·검색·대화와 작성함(`.eml`/`.txt`/`.ics` 저장)을 제공합니다.
+
+### 3-6. 평가 도구
+
+| 위치 | 재는 것 |
+|---|---|
+| `scripts/eval_search.py` | 검색 Recall@5·P@R·MRR·기권 정확도 (LLM 미사용) |
+| `scripts/eval_multiturn.py` | 라우팅·JGA·Hit@5·체크리스트·Faithfulness·Answer Relevancy·pass^k |
+| `benchmark_final50_v3/` | 팀원이 만든 멀티턴 고정 챌린지 셋 (50 시나리오 / 244턴) |
+| `tools/agent_eval_multiturn_v1/` | 에이전트 도구 호출 평가셋 (400 시나리오 / 1,918턴) |
+
+---
+
+## 4. 담당 역할
+
+- [목차로 돌아가기](#목차)
+
+발표자료의 역할분담은 현행 서비스 기능 조사, 최종 데이터셋 구축, AI Agent 설계, Agent 검색시스템 앱 제작입니다. 원본 저장소 `dev` 브랜치 커밋 99개 중 84개가 정성령의 커밋입니다.
+
+| 영역 | 한 일 | 결과 |
+|---|---|---|
+| 검색 | EmbeddingGemma 온디바이스 실행, FTS4 단계별 검색 A/B 검증 후 도입 | Recall@1 0.76 → 0.94 |
+| 검색 규칙 | 전화·이메일 라우팅, 기권, 이름·지역·직함 조건, `count_contacts` | P@5 0.233 → 1.000 |
+| 평가 데이터 | 1,000장 평가셋 정제, 같은 카드로 명함 이미지 재생성 | 동명이인 51.4% → 3.2% |
+| 평가 도구 | `eval_search.py`·`eval_multiturn.py` 작성, Final50으로 결함 수정 | 25/50 → 47/50 |
+| 멀티턴 | 대명사·생략·순서 지시·정정·조건 누적 처리 | 빈 칸 5/10 → 10/10 |
+| 통합 | 세 트랙 모듈 통합, `Agent_0910` 커널 이전, 목업 기반 화면 | 모듈 13개 |
+| OCR 반입 | KIE 축소본 검증과 짝 검사, 글줄 방향 분류기 추가 | APK 416 → 330MB |
+| 배포 | 토큰 없는 모델 준비 흐름, 실기기 설치 스크립트 | 갤럭시 S21 검증 |
+| 데모 | `:desktop` 러너, 브라우저 명함 관리·작성함, 원클릭 실행기 | 노트북 시연 |
+
+- 검색 A/B는 합성 5,000장·질의 150개로 비교했습니다. 전화번호 질의는 의미 검색을 빼서 P@5가 0.233에서 1.000이 됐습니다.
+- 평가셋은 동명이인 비율을 51.4%에서 3.2%로 낮추고, 이메일 도메인을 회사명에서 만들고, 주소의 시·도와 시군구를 맞췄습니다. 빌드할 때 자동 검사가 돕니다.
+- KIE 어휘 축소본은 팀 OCR 트랙이 만든 모델입니다. 들여오면서 분류기 헤드·인코더 텐서가 원본과 비트 단위로 같은지 확인했습니다.
+- 통합 전에는 합성 명함 생성기 초안([`4/29` 브랜치](https://github.com/HJP-limited/ryeong/commit/ae3f8edebb9c4632302e499a3c336bed23506b75), 2026.04)과 검색 조회 계층 첫 버전([`search_check`](https://github.com/HJP-limited/ryeong/commit/2b34b120de7d33c0abfcd6540952bb2a8363d408), 2026.06)을 작성했습니다. 이 검색 코드가 통합본의 첫 검색 코드가 됐습니다.
+
+### 문제 해결 사례
+
+| 문제 | 해결 | 결과 |
+|---|---|---|
+| "처음에 물어본 사람"을 새 검색어로 읽어 대화에 없던 사람을 답함 | 대화에 나온 인물을 등장 순서대로 쌓아 순서 표현을 풂 | 0/10 → 10/10 |
+| 빈 칸을 물으면 모델이 옆 칸 값으로 채워 답함 | 값이 없다는 사실은 코드가 알므로 코드가 답함 | 5/10 → 10/10 |
+| 전화번호 검색에 의미 검색이 섞여 엉뚱한 명함이 올라옴 | 전화·이메일 질의는 의미 검색을 융합에서 뺌 | P@5 0.233 → 1.000 |
+| 직함 완화 규칙이 없는 조합에 거짓 답을 만듦 | 질의 203개에서 한 번도 발동하지 않아 삭제 | 거짓 답 → 기권 |
+
+프롬프트에 규칙을 더한 시도는 네 번 모두 다른 질문에서 회귀를 일으켰고, 코드에서 처리한 9건은 모두 효과가 있었습니다. 그래서 답에 필요한 사실을 코드가 이미 알면 모델에 맡기지 않는다는 기준을 세웠습니다.
+
+---
+
+## 5. 기술 스택
+
+- [목차로 돌아가기](#목차)
+
+| 분류 | 기술 | 용도 |
+|---|---|---|
+| 앱 | Kotlin 2.2, Jetpack Compose, Room 2.8 | 화면, 명함 저장 |
+| OCR | PP-OCRv5 mobile, PP-LCNet, ONNX Runtime 1.22, OpenCV | 글줄 검출·인식, 방향 보정 |
+| KIE | MiniLM-L12 int8, onnxruntime-extensions | 15개 항목 분류 |
+| 검색 | Room FTS4, EmbeddingGemma-300M, AI Edge RAG SDK 0.3.0, RRF | 키워드·의미 검색 |
+| LLM | Gemma 4 E2B, LiteRT-LM 0.16.1 | 도구 선택, 답변 생성 |
+| 노트북 러너 | Java 21, SQLite JDBC, ONNX Runtime(JVM), Python | 휴대폰 없는 검증·시연 |
+| 평가 | Python, sentence-transformers | 검색·멀티턴 평가 |
+| 합성 데이터 (팀) | Pillow, Faker, OFL 한글 폰트 11종 | OCR 학습·평가용 명함 |
+
+---
+
+## 6. 성과
+
+- [목차로 돌아가기](#목차)
+
+Human AI Studio Festival 2026에서 우수상을 받았습니다.
+
+> 검색·멀티턴·실기기 수치는 2026년 8월~9월 초, 통합 전 검색·멀티턴 스택에서 잰 값입니다([`docs/성능지표.md`](docs/성능지표.md)). 에이전트 도구 호출 수치는 최종 발표자료 기준입니다.
+
+### 검색 (합성 명함 1,000장 · LLM 미사용)
 
 | 평가셋 | Recall@5 | P@R | MRR | 기권 정확도 |
-|---|---|---|---|---|
-| 질의 203개 (순위 평가 183 + 기권 20) · 최종 발표 수치 | 0.930 | 0.880 | 0.926 | 7/20 |
-| 질의 317개 동결 셋 `hjp_search_v1` (순위 평가 282 + 기권 35) | 0.951 | 0.916 | 0.950 | 17/35 |
+|---|:---:|:---:|:---:|:---:|
+| 질의 203개 (최종 발표 수치) | 0.930 | 0.880 | 0.926 | 7/20 |
+| 동결 셋 317개 (`hjp_search_v1`) | 0.951 | 0.916 | 0.950 | 17/35 |
 
-두 줄의 차이는 시험지 구성에서 온 것이고, 검색기가 좋아진 것이 아닙니다. 두 셋에 함께 있는 기권 20문항의 점수는 7/20으로 같습니다.
+- 두 줄의 차이는 시험지 구성 차이입니다. 두 셋에 함께 있는 기권 20문항은 7/20으로 같습니다.
+- 이름·회사명·전화번호 조회는 만점입니다. 가장 약한 곳은 의미로만 찾아야 하는 개념형 질의(P@R 0.456)와 기권입니다.
 
-동결 셋을 유형별로 보면 이름·회사명·전화번호 조회는 만점입니다. 가장 약한 곳은 의미로만 찾아야 하는 개념형(hard) 질의(P@R 0.456)와 기권입니다. 기권 실패의 대부분은 "우주비행사"처럼 데이터에 없는 직업명이었는데, 이런 질의는 개념형 질의와 원리적으로 구분되지 않습니다.
-
-**멀티턴 고정 챌린지 셋** — `benchmark_final50_v3/`, 팀원이 만든 50 시나리오 / 244턴
+### 멀티턴 고정 챌린지 셋 (Final50 v3 · 50 시나리오 / 244턴)
 
 | 범주 | 수정 전 | 수정 후 |
-|---|---|---|
+|---|:---:|:---:|
 | 장거리 재활성화 | 0/10 | 10/10 |
 | 담화 순서 지시 ("처음에 물어본 사람") | 0/10 | 10/10 |
 | 빈 필드 기권 | 5/10 | 10/10 |
@@ -95,110 +244,89 @@ flowchart LR
 | 대상 정정 | 4/10 | 8/10 |
 | **합계** | **25/50** | **47/50** |
 
-외부에서 만든 고정 셋이라 "내 코드가 내 정답 라벨과 맞는다"는 자기충족 문제가 없습니다. 멀티턴 지표 중 유일하게 실제 개선을 보여 주는 값입니다.
+팀원이 만든 외부 고정 셋이라 "내 코드가 내 정답 라벨과 맞는다"는 자기충족 문제가 없습니다.
 
-**멀티턴 자체 평가** — `scripts/eval_multiturn.py`, 카드 데이터에서 생성한 139 시나리오 / 386턴 (2026-08 판. 정답 라벨도 개발 측이 만든 시험지라 회귀 확인용으로 봐야 합니다)
+### 멀티턴 자체 평가 (139 시나리오 / 386턴)
 
-| 지표 | 값 | 범위 |
-|---|---|---|
-| 체크리스트 (필수 값 포함 여부) | 0.965 | LLM이 실제로 생성한 턴만 (279/289) |
-| Answer Relevancy (물은 항목의 값을 답했나) | 0.958 | 정답 카드가 있는 턴의 요청 항목 316/330 |
-| Faithfulness (답한 값이 그 턴의 카드 안에 있나) | 1.000 | 주장 264/264 |
+| 체크리스트 (LLM 생성 턴) | Answer Relevancy | Faithfulness |
+|:---:|:---:|:---:|
+| 0.965 (279/289) | 0.958 (316/330) | 1.000 (264/264) |
 
-**에이전트 도구 호출 평가** — 팀 에이전트 평가셋 400 시나리오 / 1,918턴 (최종 발표자료 기준)
+정답 라벨을 개발 측이 만든 시험지라 회귀 확인용으로 씁니다.
+
+### 에이전트 도구 호출 (400 시나리오 / 1,918턴)
 
 | Task Success | Tool Selection | Argument Accuracy | E2E Tool-call |
-|---|---|---|---|
+|:---:|:---:|:---:|:---:|
 | 72.00% (288/400) | 82.85% (1,589/1,918) | 96.25% (1,644/1,708) | 76.32% (1,644/2,154) |
 
-**실기기** — 갤럭시 S21, 디버그 APK, 온디바이스 추론
+### OCR · KIE (팀 OCR 트랙 · 합성 명함)
 
-- LLM이 답하는 턴: 5.7–9.3초
-- LLM을 거치지 않는 경로(개수·기권·기능 안내·빈 칸·여러 항목): 0.05–0.76초
+| 항목 | 값 | 조건 |
+|---|:---:|---|
+| 검출 F1 | 84.24% | 합성 500장, PP-OCRv5 mobile 사전학습 가중치 |
+| 인식 CER | 5.88% | 위치가 맞은 글자 영역 |
+| KIE 정확도 | 97.96% | 시험 100장의 OCR 출력 834줄 (규칙 기반 85.25%) |
 
-**알려진 한계**
+### 실기기 (갤럭시 S21 · 디버그 APK)
 
-- Gemma·EmbeddingGemma까지 포함한 전체 모델 검증에는 arm64 실기기가 필요합니다. EmbeddingGemma SDK가 arm64 전용이기 때문입니다.
-- 새로 촬영한 명함의 임베딩은 폰(양자화 TFLite)과 노트북(fp32 ONNX)에서 조금 다르게 나옵니다. 번들된 1,000장은 미리 계산한 벡터를 함께 쓰므로 같습니다.
+| 경로 | 응답 시간 |
+|---|:---:|
+| LLM이 답하는 턴 | 5.7~9.3초 |
+| 코드가 답하는 턴 (개수·기권·빈 칸·여러 항목) | 0.05~0.76초 |
+
+### 알려진 한계
+
+- Gemma·EmbeddingGemma까지 포함한 전체 검증에는 arm64 실기기가 필요합니다. EmbeddingGemma SDK가 arm64 전용이기 때문입니다.
+- 새로 촬영한 명함의 임베딩은 폰(양자화 TFLite)과 노트북(fp32 ONNX)에서 조금 다르게 나옵니다. 번들된 1,000장은 미리 계산한 벡터를 쓰므로 같습니다.
 - 로그인 화면(SCR-01)은 화면만 있고 인증 백엔드는 없습니다.
+- OCR·KIE 수치는 합성 명함으로 잰 값입니다. 실제 촬영 명함의 정량 평가는 없습니다.
 
-## 나의 역할 (정성령)
+---
 
-발표자료의 역할분담은 **현행 서비스 기능 조사 · 최종 데이터셋 구축 · AI Agent 설계 · Agent 검색시스템 앱 제작**입니다. 이 저장소 커밋 99개 중 84개가 제 커밋이고, 담당 범위는 아래와 같습니다.
+## 7. 프로젝트 구조
 
-**1. 검색 시스템 (2026.07–08)**
+- [목차로 돌아가기](#목차)
 
-- EmbeddingGemma를 AI Edge RAG SDK로 온디바이스에서 돌리고, 명함 벡터는 PC에서 미리 계산해 APK에 넣었습니다.
-- 팀 검색 브랜치의 FTS4 단계별(티어드) 키워드 검색을 합성 명함 5,000장으로 A/B 검증한 뒤 앱에 넣었습니다(Recall@1 0.76 → 0.94, 전화번호 조회 MRR 0.19 → 1.00).
-- 전화·이메일 라우팅, 없는 이름·지역 기권, 이름·지역·직함 조건 필터, 조건별 개수 세기(`count_contacts` 도구)를 만들었습니다.
-- 개선 전후를 측정하고 효과가 없던 시도는 되돌렸습니다. 예: 직함 완화 규칙은 203질의에서 한 번도 발동하지 않으면서 거짓 답만 만들어 삭제했습니다.
+| 경로 | 내용 |
+|---|---|
+| `app/` | Android 앱: Compose UI, Room, LiteRT-LM·ONNX 런타임 연결 |
+| `core-ocr/` | OCR 검출·인식·글줄 방향·KIE (`OcrPipeline`, `KieParser`, `OcrCardMapper`) |
+| `search-core/` | 하이브리드 검색: RRF, 필드 조건, 기권, RAG 컨텍스트 |
+| `agent-core/` | 턴 라우팅과 도구 호출 루프 (`AgentKernel`, `DeterministicTurnRouter`, `AgentWorkflowPolicy`) |
+| `agent-contract/`, `tool-contract/` | 모델 경계와 도구 계약 |
+| `tool-contact/`, `tool-datetime/` | 명함·날짜 도구 |
+| `tool-android-intents/` | 메일·문자·일정 작성 화면 열기 (Android) |
+| `llm-litert/` | LiteRT-LM Gemma 게이트웨이 (Android) |
+| `agent-local-gateway/` | 모델 없이 도구를 고르는 규칙 게이트웨이, 공용 시스템 프롬프트 |
+| `desktop/` | 노트북 러너: CLI와 브라우저 시연 (JVM + Python) |
+| `device-evidence/` | 실기기 평가 기록 형식 |
+| `scripts/` | 데이터 빌드, 임베딩 사전 계산, 평가, 설치·시연 실행 스크립트 |
+| `data/` | 합성 명함 데이터(평가 기준 `cards_eval1000.json`)와 사전 계산 벡터 |
+| `benchmark_final50_v3/` | 멀티턴 고정 챌린지 셋과 채점 스크립트 |
+| `tools/` | KIE ONNX 변환·검증, 에이전트 평가셋 |
+| `docs/` | 성능 지표, 검색 구조, 통합 인수인계, 시연 안내, README 그림 |
 
-**2. 평가 데이터와 평가 도구**
+---
 
-- 합성 명함 5,000장에서 1,000장 평가셋을 만들고 정제했습니다(`scripts/build_eval_dataset.py`). 동명이인 비율을 51.4%에서 3.2%로 낮추고, 이메일 도메인을 회사명에서 만들고, 주소의 시·도와 시군구를 맞췄습니다. 빌드할 때 자동 검사가 돌도록 했습니다.
-- `scripts/eval_search.py`와 `scripts/eval_multiturn.py`를 만들었습니다. 멀티턴 평가는 라우팅·JGA·Hit@5·체크리스트·Faithfulness·Answer Relevancy·pass^k를 잽니다.
-- 팀원이 만든 Final50 v3 셋을 실행해 담화 순서 지시, 정정 발화, 빈 칸 질문 등에서 결함을 찾아 고쳤습니다(25/50 → 47/50).
+## 8. 실행 방법
 
-**3. 멀티턴 대화 처리**
+- [목차로 돌아가기](#목차)
 
-- 대명사와 생략형 후속 질문, 조건 누적("그중에 변호사만"), 순서 지시와 담화 순서 지시, 정정 발화를 처리했습니다.
-- 빈 칸 질문과 여러 항목 질문은 LLM 대신 코드가 답하게 했고, "직장이 어디야?" 같은 표현은 질의 정규화로 회사 질문으로 읽게 했습니다.
+요구사항은 JDK 21과 Android SDK(compileSdk 36, minSdk 24)입니다. Gradle wrapper가 들어 있습니다.
 
-**4. 세 트랙 통합 (2026.09)**
+### 8-1. 모델 준비
 
-- OCR·검색·멀티턴을 모듈 구조로 합쳤습니다. `:core-ocr`은 플랫폼에 묶이지 않게 만들고, 저장소·모델·자산은 인터페이스로 주입했습니다.
-- 팀원의 에이전트·도구 계층(Agent_0910)을 들여와 앱을 그 커널 위로 옮겼습니다. 이 과정에서 빠졌던 주소·이메일 색인, 기권, 후속 질문 기능을 복원했습니다.
-- 목업(SCR-01~09)을 바탕으로 화면을 구현하고 OCR → 저장 → 검색을 연결했습니다.
-- KIE 분류기 학습 체크포인트를 ONNX로 변환했습니다(재학습 아님). 안 쓰는 다국어 어휘를 잘라 APK를 416MB에서 330MB로 줄였습니다. 분류기 헤드와 인코더 텐서는 비트 단위로 같은지 확인했습니다.
-- 글줄 방향 분류기(PP-LCNet, 공개 사전학습 가중치)를 OCR 경로에 넣었습니다.
-
-**5. 모델 배포와 실기기 검증**
-
-- 사용자에게 토큰을 요구하지 않는 모델 준비 흐름을 만들었습니다. 임베딩 모델은 APK에 넣고, Gemma는 앱 안에서 백그라운드로 내려받습니다.
-- 실기기 설치 스크립트를 만들고 갤럭시 S21에서 검증했습니다.
-
-**6. 노트북 러너와 브라우저 데모 (2026.09–11)**
-
-- `:desktop` 모듈이 앱과 같은 커널·도구·검색을 돌리도록 만들었습니다(SQLite FTS4 같은 SQL, ONNX 임베딩, Python Gemma 브리지).
-- 브라우저 명함 관리, 승인 후 수정, 편집 가능한 메일·문자·일정 작성함, 원클릭 시연 실행기(`HJP_Live_Demo.cmd`)를 만들었습니다.
-
-## 폴더 구조
-
-| 경로 | 내용 | 플랫폼 |
-|---|---|---|
-| `app/` | Android 앱: Compose UI, Room, LiteRT-LM·ONNX 런타임 연결 | Android |
-| `core-ocr/` | OCR 검출·인식·글줄 방향·KIE (`OcrPipeline`, `KieParser`, `OcrCardMapper`) | Kotlin/JVM |
-| `search-core/` | 하이브리드 검색: RRF, 필드 조건, 기권, RAG 컨텍스트 | Java |
-| `agent-core/` | 턴 라우팅과 도구 호출 루프 (`AgentKernel`, `DeterministicTurnRouter`, `AgentWorkflowPolicy`, `AgentSession`) | Kotlin/JVM |
-| `agent-contract/`, `tool-contract/` | 모델 경계와 도구 계약 | Kotlin/JVM |
-| `tool-contact/`, `tool-datetime/` | 명함·날짜 도구 | Kotlin/JVM |
-| `tool-android-intents/` | 메일·문자·일정 작성 화면 열기 | Android |
-| `llm-litert/` | LiteRT-LM Gemma 게이트웨이 | Android |
-| `agent-local-gateway/` | 모델 없이 도구를 고르는 규칙 게이트웨이, 공용 시스템 프롬프트 | Kotlin/JVM |
-| `desktop/` | 노트북 러너: CLI와 브라우저 시연 | JVM + Python |
-| `device-evidence/` | 실기기 평가 기록 형식 | Kotlin/JVM |
-| `scripts/` | 데이터 빌드, 임베딩 사전 계산, 평가, 설치·시연 실행 스크립트 | Python / PowerShell |
-| `data/` | 합성 명함 데이터(평가 기준은 `cards_eval1000.json`)와 사전 계산 벡터 | — |
-| `benchmark_final50_v3/` | 멀티턴 고정 챌린지 셋과 채점 스크립트 | Python |
-| `tools/` | KIE ONNX 변환·검증, 에이전트 평가 정규화 도구 | Python |
-| `docs/` | 성능 지표, 검색 구조, 통합 인수인계, 시연 안내 | — |
-
-## 실행 방법
-
-**요구사항**: JDK 21, Android SDK(compileSdk 36). Gradle wrapper가 들어 있습니다.
-
-### 1. 모델 준비
-
-용량이 커서 Git에서 뺀 파일이 3개 있습니다. 파일이 없거나 해시가 맞지 않으면 빌드가 실패합니다. 정확한 파일명·출처·SHA-256은 [`docs/서비스형_모델준비_2026-09-16.md`](docs/서비스형_모델준비_2026-09-16.md)와 [`docs/OCR_ASSETS.md`](docs/OCR_ASSETS.md)에 있습니다.
+용량이 커서 Git에서 뺀 파일이 3개 있습니다. 파일이 없거나 해시가 다르면 빌드가 실패합니다. 파일명·출처·SHA-256은 [`docs/서비스형_모델준비_2026-09-16.md`](docs/서비스형_모델준비_2026-09-16.md)와 [`docs/OCR_ASSETS.md`](docs/OCR_ASSETS.md)에 있습니다.
 
 | 파일 | 넣을 위치 |
 |---|---|
 | KIE 분류기 `kie_minilm_int8.onnx` | `app/src/main/assets/ocr/` |
 | `embeddinggemma-300m.tflite`, `sentencepiece.model` | 환경변수 `HJP_MODEL_DIR`가 가리키는 폴더 |
 
-OCR 검출·인식·글줄 방향 모델과 KIE 토크나이저, 명함 1,000장과 벡터 색인은 저장소에 들어 있습니다. Gemma 4 E2B(2.59GB)는 APK 빌드에 필요 없습니다. 앱 사용자가 약관에 동의한 뒤 앱 안에서 내려받습니다.
+OCR 검출·인식·글줄 방향 모델과 KIE 토크나이저, 명함 1,000장과 벡터 색인은 저장소에 들어 있습니다. Gemma 4 E2B(2.59GB)는 APK 빌드에 필요 없고, 앱 사용자가 약관에 동의한 뒤 앱 안에서 내려받습니다.
 
-### 2. Android 앱 빌드와 테스트
+### 8-2. Android 앱 빌드와 테스트
 
 ```powershell
 $env:HJP_MODEL_DIR = "<모델 폴더>"
@@ -209,42 +337,44 @@ python scripts/check_apk_payload.py        # 필수 모델 해시 · 네이티�
 .\gradlew.bat test :app:testDebugUnitTest :tool-android-intents:testDebugUnitTest
 ```
 
-### 3. 노트북 브라우저 데모
+### 8-3. 노트북 브라우저 데모
 
-Gemma 4 E2B `.litertlm` 파일, EmbeddingGemma ONNX export, Java 21, Python LiteRT-LM을 따로 준비해야 합니다. 실행기는 필수 파일을 먼저 검사하고, 빠진 파일이 있으면 멈춥니다.
+Gemma 4 E2B `.litertlm` 파일, EmbeddingGemma ONNX 변환본, Java 21, Python LiteRT-LM을 따로 준비해야 합니다. 실행기는 필수 파일을 먼저 검사하고, 빠진 파일이 있으면 멈춥니다. 브라우저 주소는 `http://127.0.0.1:8765`입니다.
 
 ```powershell
-.\HJP_Live_Demo.cmd                       # 환경 검사 → 시연용 DB 분리 → 브라우저 실행 (http://127.0.0.1:8765)
-.\scripts\run_desktop_web.ps1 -Browser     # 실제 모델 + 명함 관리 + 작성함
-.\scripts\run_desktop_chat.ps1             # 실제 모델 CLI 대화
+.\HJP_Live_Demo.cmd                      # 환경 검사 → 시연용 DB 분리 → 브라우저 실행
+.\scripts\run_desktop_web.ps1 -Browser    # 실제 모델 + 명함 관리 + 작성함
+.\scripts\run_desktop_chat.ps1            # 실제 모델 CLI 대화
 ```
 
-사용하는 환경변수(이름만): `HJP_MODEL_DIR`, `HJP_GEMMA_MODEL`, `HJP_EMBED_MODEL_DIR`, `HJP_PYTHON`, `HJP_DESKTOP_DB`, `HJP_DESKTOP_JAVA_HOME`. 자세한 내용은 [`docs/노트북_라이브시연_2026-11-03.txt`](docs/노트북_라이브시연_2026-11-03.txt)에 있습니다.
+사용하는 환경변수는 `HJP_MODEL_DIR`, `HJP_GEMMA_MODEL`, `HJP_EMBED_MODEL_DIR`, `HJP_PYTHON`, `HJP_DESKTOP_DB`, `HJP_DESKTOP_JAVA_HOME`입니다. 자세한 내용은 [`docs/노트북_라이브시연_2026-11-03.txt`](docs/노트북_라이브시연_2026-11-03.txt)에 있습니다.
 
-### 4. 평가
+### 8-4. 평가
+
+검색 평가는 `models/embeddinggemma-300m`(Git 제외)과 sentence-transformers가 필요합니다. 멀티턴 평가는 `scripts/hybrid_server.py` 서버를 먼저 띄워야 합니다.
 
 ```bash
-python scripts/eval_search.py        # 검색 평가. models/embeddinggemma-300m(Git 제외)과 sentence-transformers 필요
-python scripts/eval_multiturn.py     # 멀티턴 1~3층(dry-run). scripts/hybrid_server.py 서버를 먼저 띄워야 함
+python scripts/eval_search.py       # 검색 평가 (LLM 미사용)
+python scripts/eval_multiturn.py    # 멀티턴 1~3층 (dry-run)
 ```
 
-## 팀 & 크레딧
+---
 
-**팀 한정판(HJP)** — 상명대학교 휴먼AI공학전공·빅데이터융합전공
+## 9. 출처와 관련 저장소
 
-| 이름 | 역할 (학기말 발표 역할분담) | 이 저장소·관련 저장소에서 확인되는 기여 |
-|---|---|---|
-| 이*정 (팀장) | OCR 모델 경량화 조사, 챗봇 검색시스템 조사, AI Agent 설계, Agent 도구 호출 앱 제작 | 에이전트 도구 시스템 초기 구현(`create_calendar_event`, `open_compose`) |
-| **정성령** | 현행 서비스 기능 조사, 최종 데이터셋 구축, AI Agent 설계, Agent 검색시스템 앱 제작 | 위 [나의 역할](#나의-역할-정성령) 참고 (커밋 84/99) |
-| 정*민 | OCR 구조 및 모델 경량화 조사, OCR & KIE 파인튜닝, Agent 검색시스템 앱 제작 | — |
-| 한*범 | OCR 구조 및 모델 경량화 조사, OCR 고도화 & KIE 파인튜닝, OCR 웹앱 제작 | — |
-| 한*별 | 현행 서비스 기능 조사, 최종 데이터셋 구축, AI Agent 설계 | 에이전트·도구 계층 `Agent_0910` 브랜치 작성, 앱 테마·임베딩 캐시 마이그레이션·AI 시작 흐름·다중 후보 선택 수정 |
+- [목차로 돌아가기](#목차)
 
-- **커밋 기록**: 이 저장소 커밋 99개 중 84개(`babie0511`)가 정성령, 15개가 팀원 3명의 커밋입니다.
-- **원본 저장소**: [HJP-limited/integration](https://github.com/HJP-limited/integration)의 `dev` 브랜치를 커밋 기록째 옮겼습니다.
-- **에이전트·도구 계층**: [HJP-limited/HJP_dataset_gen_by_v1](https://github.com/HJP-limited/HJP_dataset_gen_by_v1)의 `Agent_0910` 브랜치에서 가져왔습니다(`agent-*`, `tool-*`, `search-core`, `llm-litert`).
-- **OCR·KIE 모델**: KIE 분류기는 팀 OCR 저장소 `HJP-limited/HJP_limitededition`(`r1_phase2_sprint_c`)의 학습 체크포인트를 ONNX로 변환한 것입니다. 검출·인식은 공개된 PP-OCRv5 mobile ONNX 변환본(`ilaylow/PP_OCRv5_mobile_onnx`, `monkt/paddleocr-onnx`)이고, 글줄 방향 분류기는 PaddlePaddle의 공개 사전학습 가중치입니다. 자세한 출처는 [`docs/OCR_ASSETS.md`](docs/OCR_ASSETS.md)에 있습니다.
-- **멀티턴 고정 셋**: Final50 v3는 팀원이 만든 셋입니다.
-- **데이터**: `data/`의 명함은 전부 합성 데이터입니다. 실존 인물의 정보가 아닙니다.
+이 저장소는 [HJP-limited/integration](https://github.com/HJP-limited/integration)의 `dev` 브랜치를 커밋 기록째 옮긴 것입니다. 원본 커밋 99개 중 84개(`babie0511`)가 정성령, 15개가 팀원 3명의 커밋입니다.
+
+| 저장소 | 이 저장소와의 관계 |
+|---|---|
+| [HJP-limited/integration](https://github.com/HJP-limited/integration) | 통합 원본입니다. `dev` 브랜치를 커밋 기록째 가져왔습니다. |
+| [HJP-limited/HJP_dataset_gen_by_v1](https://github.com/HJP-limited/HJP_dataset_gen_by_v1) | `Agent_0910` 브랜치에서 `agent-*`, `tool-*`, `search-core`, `llm-litert`를 들여왔습니다. `master`의 초기 합성 생성기(2026-04)는 라벨 체계(11종)가 최종 데이터(15종)와 달라 넣지 않았습니다. |
+| [HJP-limited/ryeong](https://github.com/HJP-limited/ryeong) | 정성령의 통합 전 작업 저장소입니다. `search_check`의 검색 조회 계층이 이 저장소의 첫 검색 코드가 됐습니다. |
+| `HJP-limited/HJP_limitededition` (비공개) | 합성 데이터 생성기(Data_Gen)와 OCR 평가·KIE 학습 코드입니다. 학습된 KIE 모델과 합성 명함 라벨을 쓰고, 코드는 팀 동의 없이 옮기지 않았습니다. |
+| `HJP-limited/ymj` (비공개) | 팀원 작업 저장소입니다. Final50 v3 고정 셋을 `benchmark_final50_v3/`로 들여왔습니다. |
+
+- **OCR·KIE 모델**: 검출·인식은 공개된 PP-OCRv5 mobile ONNX 변환본(`ilaylow/PP_OCRv5_mobile_onnx`, `monkt/paddleocr-onnx`)입니다. 글줄 방향 분류기는 PaddlePaddle의 공개 사전학습 가중치입니다. KIE 분류기는 팀 OCR 트랙이 `paraphrase-multilingual-MiniLM-L12-v2`를 미세조정한 모델입니다. 자세한 출처는 [`docs/OCR_ASSETS.md`](docs/OCR_ASSETS.md)에 있습니다.
+- **데이터**: `data/`의 명함과 README의 앱 화면은 모두 합성 데이터입니다. 실존 인물의 정보가 아닙니다.
 - **외부 모델**: PaddleOCR, Gemma 4 E2B, EmbeddingGemma-300M은 각 배포처의 이용 조건을 따릅니다.
 - **라이선스**: 원본 저장소에는 라이선스가 지정되어 있지 않습니다.

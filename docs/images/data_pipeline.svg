@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1216" height="465" viewBox="0 0 1216 465" font-family="Pretendard, &#x27;Apple SD Gothic Neo&#x27;, &#x27;Malgun Gothic&#x27;, &#x27;Noto Sans KR&#x27;, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/></marker><marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2563EB"/></marker><filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#0F172A" flood-opacity="0.07"/></filter></defs>
+<rect x="0.5" y="0.5" width="1215" height="464" rx="16" fill="#FFFFFF" stroke="#E5E7EB"/>
+<text x="28" y="48" font-size="20" font-weight="700" fill="#0F172A">OCR 학습 데이터와 평가 데이터 흐름</text>
+<text x="28" y="72" font-size="13" fill="#64748B">같은 합성 명함 생성기(Data_Gen)에서 OCR·KIE 모델용 데이터와 검색·멀티턴 평가 데이터를 만든 과정</text>
+<rect x="28.0" y="90.0" width="276.4" height="317.0" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="42.0" y="111.0" font-size="13" font-weight="700" fill="#334155">합성 데이터 · Data_Gen (팀 비공개)</text>
+<rect x="360.4" y="90.0" width="827.5" height="156.0" rx="14" fill="#F2F7FE" stroke="#D3E3F8"/>
+<text x="374.4" y="111.0" font-size="13" font-weight="700" fill="#1E4E8C">OCR · KIE 모델 · 팀 OCR 트랙</text>
+<rect x="360.4" y="268.0" width="827.5" height="139.0" rx="14" fill="#F1FAF4" stroke="#CBEBD6"/>
+<text x="374.4" y="289.0" font-size="13" font-weight="700" fill="#17663A">검색 · 멀티턴 평가 데이터</text>
+<path d="M 166.2 230.0 L 166.2 314.0" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 288.4 352.5 L 323.4 352.5 Q 332.4 352.5 332.4 343.5 L 332.4 192.0 Q 332.4 183.0 341.4 183.0 L 376.4 183.0" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 599.2 183.0 L 655.2 183.0" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 914.0 183.0 L 970.0 183.0" fill="none" stroke="#94A3B8" stroke-width="1.6" marker-end="url(#arr)"/>
+<path d="M 288.4 352.5 L 376.4 352.5" fill="none" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arrA)"/>
+<path d="M 599.2 352.5 L 655.2 352.5" fill="none" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arrA)"/>
+<path d="M 914.0 352.5 L 970.0 352.5" fill="none" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arrA)"/>
+<rect x="44.0" y="136.0" width="244.4" height="94.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="166.2" y="162.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">합성 명함 생성</text>
+<text x="166.2" y="180.0" text-anchor="middle" font-size="12" fill="#64748B">통계청 성씨 · DART 회사명 · 도로명주소</text>
+<text x="166.2" y="197.0" text-anchor="middle" font-size="12" fill="#64748B">Pillow 템플릿 · OFL 한글 폰트 11종</text>
+<text x="166.2" y="214.0" text-anchor="middle" font-size="12" fill="#64748B">로고 · 종이 질감 · 후가공 효과</text>
+<rect x="44.0" y="314.0" width="244.4" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="166.2" y="340.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">이미지 + 라벨 JSON</text>
+<text x="166.2" y="358.0" text-anchor="middle" font-size="12" fill="#64748B">글자 영역 bbox · poly · text · field</text>
+<text x="166.2" y="375.0" text-anchor="middle" font-size="12" fill="#64748B">5,000장 단위 생성</text>
+<rect x="376.4" y="144.5" width="222.8" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="487.8" y="170.5" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">OCR 검출·인식 평가</text>
+<text x="487.8" y="188.5" text-anchor="middle" font-size="12" fill="#64748B">PP-OCRv5 mobile 사전학습 가중치</text>
+<text x="487.8" y="205.5" text-anchor="middle" font-size="12" fill="#64748B">합성 500장 · 검출 F1 84.2%</text>
+<rect x="655.2" y="144.5" width="258.8" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="784.6" y="170.5" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">KIE 미세조정</text>
+<text x="784.6" y="188.5" text-anchor="middle" font-size="12" fill="#64748B">MiniLM-L12 · 15개 항목 분류</text>
+<text x="784.6" y="205.5" text-anchor="middle" font-size="12" fill="#64748B">학습 400장 · OCR 출력 정확도 97.96%</text>
+<rect x="970.0" y="144.5" width="201.9" height="77.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1" filter="url(#sh)"/>
+<text x="1071.0" y="170.5" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">온디바이스 변환</text>
+<text x="1071.0" y="188.5" text-anchor="middle" font-size="12" fill="#64748B">ONNX int8 · 어휘 축소</text>
+<text x="1071.0" y="205.5" text-anchor="middle" font-size="12" fill="#64748B">118.3MB → 36.6MB</text>
+<rect x="376.4" y="314.0" width="222.8" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="487.8" y="340.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">평가셋 1,000장 정제</text>
+<text x="487.8" y="358.0" text-anchor="middle" font-size="12" fill="#64748B">build_eval_dataset.py</text>
+<text x="487.8" y="375.0" text-anchor="middle" font-size="12" fill="#64748B">동명이인 51.4% → 3.2%</text>
+<rect x="655.2" y="314.0" width="258.8" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="784.6" y="340.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">명함 이미지 재렌더링</text>
+<text x="784.6" y="358.0" text-anchor="middle" font-size="12" fill="#64748B">render_from_cards.py</text>
+<text x="784.6" y="375.0" text-anchor="middle" font-size="12" fill="#64748B">이미지·라벨·검색 데이터를 card_id로 연결</text>
+<rect x="970.0" y="314.0" width="201.9" height="77.0" rx="10" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.8" filter="url(#sh)"/>
+<text x="1071.0" y="340.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A">앱 시드 · 평가 기준</text>
+<text x="1071.0" y="358.0" text-anchor="middle" font-size="12" fill="#64748B">cards_eval1000.json</text>
+<text x="1071.0" y="375.0" text-anchor="middle" font-size="12" fill="#64748B">검색 · 멀티턴 평가 · 단위 테스트</text>
+<rect x="28" y="418" width="22" height="14" rx="4" fill="#F5F9FF" stroke="#2563EB" stroke-width="1.6"/>
+<text x="58" y="429" font-size="12.0" fill="#64748B">담당 영역</text>
+</svg>
