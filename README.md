@@ -8,7 +8,7 @@
 
 | 수상 | 기간 | 인원 | 구분 |
 |:---:|:---:|:---:|:---:|
-| 🏆 Human AI Studio Festival 2026 우수상 | 2026.03 ~ 2026.11 | 5명 | 상명대학교 휴먼AI공학전공 캡스톤디자인 |
+| 🏆 Human AI Studio Festival 2026 우수상 | 2026.03 ~ 2026.11 | 5명 | 상명대학교 휴먼AI공학전공<br>캡스톤디자인 |
 
 ## 목차
 
@@ -88,11 +88,11 @@ OCR·KIE 모델과 검색 평가 데이터는 팀이 만든 합성 명함 생성
 
 | 단계 | 처리 | 근거 수치 |
 |---|---|---|
-| 합성 명함 생성 | 이름·회사·주소를 만들어 템플릿에 그리고 글자 영역 라벨 저장 | 5,000장 단위, 검증 게이트 14/14 |
-| OCR 검출·인식 | 공개 사전학습 PP-OCRv5 mobile을 합성 500장으로 평가 | 검출 F1 84.24% |
-| KIE 미세조정 | MiniLM-L12 + 15개 항목 분류 헤드, 학습 400 / 시험 100장 | 정확도 97.96% |
-| 온디바이스 변환 | int8 양자화 후 쓰지 않는 다국어 어휘 제거 | 118.3MB → 36.6MB |
-| 평가 데이터 (담당) | 5,000장 → 1,000장 정제, 같은 카드로 명함 이미지 재생성 | 동명이인 51.4% → 3.2% |
+| 합성 명함 생성 | 이름·회사·주소를 만들어 템플릿에 그림<br>글자 영역마다 라벨을 함께 저장 | 5,000장 단위<br>검증 게이트 14/14 |
+| OCR 검출·인식 | 공개 사전학습 PP-OCRv5 mobile을<br>합성 500장으로 평가 | 검출 F1 84.24% |
+| KIE 미세조정 | MiniLM-L12 + 15개 항목 분류 헤드<br>학습 400장 / 시험 100장 | 정확도 97.96% |
+| 온디바이스 변환 | int8 양자화 후<br>쓰지 않는 다국어 어휘 제거 | 118.3MB → 36.6MB |
+| 평가 데이터 (담당) | 5,000장 → 1,000장 정제<br>같은 카드로 명함 이미지 재생성 | 동명이인<br>51.4% → 3.2% |
 
 - 이름은 통계청 성씨 분포를 따르고, 회사명은 DART 회사명을 조각내 다시 조합하고, 주소는 도로명주소 자료에서 뽑습니다. 이를 Pillow 템플릿에 OFL 한글 폰트 11종·로고·종이 질감과 함께 그립니다.
 - OCR 인식 모델은 다시 학습하지 않고 공개 가중치를 썼습니다. KIE 정확도는 시험 100장의 OCR 출력 834줄 기준입니다(규칙 기반 85.25%).
@@ -128,7 +128,7 @@ Gemma 4 E2B(LiteRT-LM)가 질문에 맞는 도구를 고릅니다.
 
 | 분류 | 도구 | 하는 일 |
 |---|---|---|
-| 명함 | `search_contacts`, `get_contact`, `count_contacts`, `update_business_card` | 검색, 상세 조회, 조건별 개수, 명함 수정 |
+| 명함 | `search_contacts`, `get_contact`<br>`count_contacts`, `update_business_card` | 검색, 상세 조회<br>조건별 개수, 명함 수정 |
 | 날짜 | `get_current_datetime` | "내일 3시" 같은 상대 날짜 계산 |
 | 작성 | `create_calendar_event`, `open_compose` | 일정·메일·문자 작성 화면 열기 |
 
@@ -170,29 +170,29 @@ Gemma 4 E2B(LiteRT-LM)가 질문에 맞는 도구를 고릅니다.
 
 | 영역 | 한 일 | 결과 |
 |---|---|---|
-| 검색 | EmbeddingGemma 온디바이스 실행, FTS4 단계별 검색 A/B 검증 후 도입 | Recall@1 0.76 → 0.94 |
-| 검색 규칙 | 전화·이메일 라우팅, 기권, 이름·지역·직함 조건, `count_contacts` | P@5 0.233 → 1.000 |
-| 평가 데이터 | 1,000장 평가셋 정제, 같은 카드로 명함 이미지 재생성 | 동명이인 51.4% → 3.2% |
-| 평가 도구 | `eval_search.py`·`eval_multiturn.py` 작성, Final50으로 결함 수정 | 25/50 → 47/50 |
-| 멀티턴 | 대명사·생략·순서 지시·정정·조건 누적 처리 | 빈 칸 5/10 → 10/10 |
-| 통합 | 세 트랙 모듈 통합, `Agent_0910` 커널 이전, 목업 기반 화면 | 모듈 13개 |
-| OCR 반입 | KIE 축소본 검증과 짝 검사, 글줄 방향 분류기 추가 | APK 416 → 330MB |
-| 배포 | 토큰 없는 모델 준비 흐름, 실기기 설치 스크립트 | 갤럭시 S21 검증 |
-| 데모 | `:desktop` 러너, 브라우저 명함 관리·작성함, 원클릭 실행기 | 노트북 시연 |
+| 검색 | EmbeddingGemma 온디바이스 실행<br>FTS4 단계별 검색 A/B 검증 후 도입 | Recall@1 0.76 → 0.94 |
+| 검색 규칙 | 전화·이메일 라우팅, 기권<br>이름·지역·직함 조건, `count_contacts` | P@5 0.233 → 1.000 |
+| 평가 데이터 | 1,000장 평가셋 정제<br>같은 카드로 명함 이미지 재생성 | 동명이인 51.4% → 3.2% |
+| 평가 도구 | `eval_search.py`·`eval_multiturn.py` 작성<br>Final50으로 결함 수정 | 25/50 → 47/50 |
+| 멀티턴 | 대명사·생략·순서 지시·정정<br>조건 누적 처리 | 빈 칸 5/10 → 10/10 |
+| 통합 | 세 트랙 모듈 통합, `Agent_0910` 커널 이전<br>목업 기반 화면 | 모듈 13개 |
+| OCR 반입 | KIE 축소본 검증과 짝 검사<br>글줄 방향 분류기 추가 | APK 416 → 330MB |
+| 배포 | 토큰 없는 모델 준비 흐름<br>실기기 설치 스크립트 | 갤럭시 S21 검증 |
+| 데모 | `:desktop` 러너, 브라우저 명함 관리·작성함<br>원클릭 실행기 | 노트북 시연 |
 
 - 검색 A/B는 합성 5,000장·질의 150개로 비교했습니다. 전화번호 질의는 의미 검색을 빼서 P@5가 0.233에서 1.000이 됐습니다.
 - 평가셋은 동명이인 비율을 51.4%에서 3.2%로 낮추고, 이메일 도메인을 회사명에서 만들고, 주소의 시·도와 시군구를 맞췄습니다. 빌드할 때 자동 검사가 돕니다.
 - KIE 어휘 축소본은 팀 OCR 트랙이 만든 모델입니다. 들여오면서 분류기 헤드·인코더 텐서가 원본과 비트 단위로 같은지 확인했습니다.
-- 통합 전에는 합성 명함 생성기 초안([`4/29` 브랜치](https://github.com/HJP-limited/ryeong/commit/ae3f8edebb9c4632302e499a3c336bed23506b75), 2026.04)과 검색 조회 계층 첫 버전([`search_check`](https://github.com/HJP-limited/ryeong/commit/2b34b120de7d33c0abfcd6540952bb2a8363d408), 2026.06)을 작성했습니다. 이 검색 코드가 통합본의 첫 검색 코드가 됐습니다.
+- 통합 전에는 합성 명함 생성기 초안([`early-dataset-generator/`](early-dataset-generator/), 2026.04)과 검색 조회 계층 첫 버전([`search_check`](https://github.com/HJP-limited/ryeong/commit/2b34b120de7d33c0abfcd6540952bb2a8363d408), 2026.06)을 작성했습니다. 생성기 초안은 최종 학습 데이터 생성에 쓰이지 않았고, 검색 코드는 통합본의 첫 검색 코드가 됐습니다.
 
 ### 문제 해결 사례
 
 | 문제 | 해결 | 결과 |
 |---|---|---|
-| "처음에 물어본 사람"을 새 검색어로 읽어 대화에 없던 사람을 답함 | 대화에 나온 인물을 등장 순서대로 쌓아 순서 표현을 풂 | 0/10 → 10/10 |
-| 빈 칸을 물으면 모델이 옆 칸 값으로 채워 답함 | 값이 없다는 사실은 코드가 알므로 코드가 답함 | 5/10 → 10/10 |
-| 전화번호 검색에 의미 검색이 섞여 엉뚱한 명함이 올라옴 | 전화·이메일 질의는 의미 검색을 융합에서 뺌 | P@5 0.233 → 1.000 |
-| 직함 완화 규칙이 없는 조합에 거짓 답을 만듦 | 질의 203개에서 한 번도 발동하지 않아 삭제 | 거짓 답 → 기권 |
+| "처음에 물어본 사람"을 새 검색어로 읽어<br>대화에 없던 사람을 답함 | 대화에 나온 인물을 등장 순서대로 쌓고<br>순서 표현을 그 목록으로 풂 | 0/10 → 10/10 |
+| 빈 칸을 물으면 모델이<br>옆 칸 값으로 채워 답함 | 값이 없다는 사실은 코드가 알므로<br>코드가 직접 답함 | 5/10 → 10/10 |
+| 전화번호 검색에 의미 검색이 섞여<br>엉뚱한 명함이 올라옴 | 전화·이메일 질의는<br>의미 검색을 융합에서 뺌 | P@5 0.233 → 1.000 |
+| 직함 완화 규칙이<br>없는 조합에 거짓 답을 만듦 | 질의 203개에서 한 번도 발동하지 않아<br>규칙을 삭제 | 거짓 답 → 기권 |
 
 프롬프트에 규칙을 더한 시도는 네 번 모두 다른 질문에서 회귀를 일으켰고, 코드에서 처리한 9건은 모두 효과가 있었습니다. 그래서 답에 필요한 사실을 코드가 이미 알면 모델에 맡기지 않는다는 기준을 세웠습니다.
 
@@ -205,11 +205,11 @@ Gemma 4 E2B(LiteRT-LM)가 질문에 맞는 도구를 고릅니다.
 | 분류 | 기술 | 용도 |
 |---|---|---|
 | 앱 | Kotlin 2.2, Jetpack Compose, Room 2.8 | 화면, 명함 저장 |
-| OCR | PP-OCRv5 mobile, PP-LCNet, ONNX Runtime 1.22, OpenCV | 글줄 검출·인식, 방향 보정 |
+| OCR | PP-OCRv5 mobile, PP-LCNet<br>ONNX Runtime 1.22, OpenCV | 글줄 검출·인식<br>방향 보정 |
 | KIE | MiniLM-L12 int8, onnxruntime-extensions | 15개 항목 분류 |
-| 검색 | Room FTS4, EmbeddingGemma-300M, AI Edge RAG SDK 0.3.0, RRF | 키워드·의미 검색 |
+| 검색 | Room FTS4, EmbeddingGemma-300M<br>AI Edge RAG SDK 0.3.0, RRF | 키워드·의미 검색 |
 | LLM | Gemma 4 E2B, LiteRT-LM 0.16.1 | 도구 선택, 답변 생성 |
-| 노트북 러너 | Java 21, SQLite JDBC, ONNX Runtime(JVM), Python | 휴대폰 없는 검증·시연 |
+| 노트북 러너 | Java 21, SQLite JDBC<br>ONNX Runtime(JVM), Python | 휴대폰 없는 검증·시연 |
 | 평가 | Python, sentence-transformers | 검색·멀티턴 평가 |
 | 합성 데이터 (팀) | Pillow, Faker, OFL 한글 폰트 11종 | OCR 학습·평가용 명함 |
 
@@ -291,11 +291,11 @@ Human AI Studio Festival 2026에서 우수상을 받았습니다.
 | 경로 | 내용 |
 |---|---|
 | `app/` | Android 앱: Compose UI, Room, LiteRT-LM·ONNX 런타임 연결 |
-| `core-ocr/` | OCR 검출·인식·글줄 방향·KIE (`OcrPipeline`, `KieParser`, `OcrCardMapper`) |
+| `core-ocr/` | OCR 검출·인식·글줄 방향·KIE<br>(`OcrPipeline`, `KieParser`, `OcrCardMapper`) |
 | `search-core/` | 하이브리드 검색: RRF, 필드 조건, 기권, RAG 컨텍스트 |
-| `agent-core/` | 턴 라우팅과 도구 호출 루프 (`AgentKernel`, `DeterministicTurnRouter`, `AgentWorkflowPolicy`) |
-| `agent-contract/`, `tool-contract/` | 모델 경계와 도구 계약 |
-| `tool-contact/`, `tool-datetime/` | 명함·날짜 도구 |
+| `agent-core/` | 턴 라우팅과 도구 호출 루프<br>(`AgentKernel`, `DeterministicTurnRouter`, `AgentWorkflowPolicy`) |
+| `agent-contract/`<br>`tool-contract/` | 모델 경계와 도구 계약 |
+| `tool-contact/`<br>`tool-datetime/` | 명함·날짜 도구 |
 | `tool-android-intents/` | 메일·문자·일정 작성 화면 열기 (Android) |
 | `llm-litert/` | LiteRT-LM Gemma 게이트웨이 (Android) |
 | `agent-local-gateway/` | 모델 없이 도구를 고르는 규칙 게이트웨이, 공용 시스템 프롬프트 |
@@ -305,6 +305,7 @@ Human AI Studio Festival 2026에서 우수상을 받았습니다.
 | `data/` | 합성 명함 데이터(평가 기준 `cards_eval1000.json`)와 사전 계산 벡터 |
 | `benchmark_final50_v3/` | 멀티턴 고정 챌린지 셋과 채점 스크립트 |
 | `tools/` | KIE ONNX 변환·검증, 에이전트 평가셋 |
+| `early-dataset-generator/` | 2026.04에 작성한 합성 명함 생성기 초안과 사양서<br>`HJP-limited/ryeong`의 `4/29` 브랜치를 커밋 기록째 가져옴<br>최종 학습 데이터 생성에는 쓰지 않음 |
 | `docs/` | 성능 지표, 검색 구조, 통합 인수인계, 시연 안내, README 그림 |
 
 ---
@@ -368,11 +369,11 @@ python scripts/eval_multiturn.py    # 멀티턴 1~3층 (dry-run)
 
 | 저장소 | 이 저장소와의 관계 |
 |---|---|
-| [HJP-limited/integration](https://github.com/HJP-limited/integration) | 통합 원본입니다. `dev` 브랜치를 커밋 기록째 가져왔습니다. |
-| [HJP-limited/HJP_dataset_gen_by_v1](https://github.com/HJP-limited/HJP_dataset_gen_by_v1) | `Agent_0910` 브랜치에서 `agent-*`, `tool-*`, `search-core`, `llm-litert`를 들여왔습니다. `master`의 초기 합성 생성기(2026-04)는 라벨 체계(11종)가 최종 데이터(15종)와 달라 넣지 않았습니다. |
-| [HJP-limited/ryeong](https://github.com/HJP-limited/ryeong) | 정성령의 통합 전 작업 저장소입니다. `search_check`의 검색 조회 계층이 이 저장소의 첫 검색 코드가 됐습니다. |
-| `HJP-limited/HJP_limitededition` (비공개) | 합성 데이터 생성기(Data_Gen)와 OCR 평가·KIE 학습 코드입니다. 학습된 KIE 모델과 합성 명함 라벨을 쓰고, 코드는 팀 동의 없이 옮기지 않았습니다. |
-| `HJP-limited/ymj` (비공개) | 팀원 작업 저장소입니다. Final50 v3 고정 셋을 `benchmark_final50_v3/`로 들여왔습니다. |
+| [HJP-limited/integration](https://github.com/HJP-limited/integration) | 통합 원본입니다.<br>`dev` 브랜치를 커밋 기록째 가져왔습니다. |
+| [HJP-limited/HJP_dataset_gen_by_v1](https://github.com/HJP-limited/HJP_dataset_gen_by_v1) | `Agent_0910` 브랜치에서 에이전트·도구 계층을 들여왔습니다.<br>`master`의 초기 생성기(라벨 11종)는 최종 데이터(15종)와<br>체계가 달라 넣지 않았습니다. |
+| [HJP-limited/ryeong](https://github.com/HJP-limited/ryeong) | 정성령의 통합 전 작업 저장소입니다.<br>`search_check`의 검색 코드가 통합본 첫 검색 코드가 됐습니다.<br>`4/29` 브랜치는 `early-dataset-generator/`로 들여왔습니다. |
+| `HJP-limited/HJP_limitededition`<br>(비공개) | 합성 데이터 생성기(Data_Gen)와 OCR 평가·KIE 학습 코드입니다.<br>학습된 KIE 모델과 합성 명함 라벨만 쓰고,<br>코드는 팀 동의 없이 옮기지 않았습니다. |
+| `HJP-limited/ymj` (비공개) | 팀원 작업 저장소입니다.<br>Final50 v3 셋을 `benchmark_final50_v3/`로 들여왔습니다. |
 
 - **OCR·KIE 모델**: 검출·인식은 공개된 PP-OCRv5 mobile ONNX 변환본(`ilaylow/PP_OCRv5_mobile_onnx`, `monkt/paddleocr-onnx`)입니다. 글줄 방향 분류기는 PaddlePaddle의 공개 사전학습 가중치입니다. KIE 분류기는 팀 OCR 트랙이 `paraphrase-multilingual-MiniLM-L12-v2`를 미세조정한 모델입니다. 자세한 출처는 [`docs/OCR_ASSETS.md`](docs/OCR_ASSETS.md)에 있습니다.
 - **데이터**: `data/`의 명함과 README의 앱 화면은 모두 합성 데이터입니다. 실존 인물의 정보가 아닙니다.
