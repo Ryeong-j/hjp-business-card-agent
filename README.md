@@ -342,12 +342,12 @@ python scripts/check_apk_payload.py        # 필수 모델 해시 · 네이티�
 Gemma 4 E2B `.litertlm` 파일, EmbeddingGemma ONNX 변환본, Java 21, Python LiteRT-LM을 따로 준비해야 합니다. 실행기는 필수 파일을 먼저 검사하고, 빠진 파일이 있으면 멈춥니다. 브라우저 주소는 `http://127.0.0.1:8765`입니다.
 
 ```powershell
-.\HJP_Live_Demo.cmd                      # 환경 검사 → 시연용 DB 분리 → 브라우저 실행
+.\scripts\run_laptop_demo.cmd          # 환경 검사 → 시연용 DB 분리 → 브라우저 실행
 .\scripts\run_desktop_web.ps1 -Browser    # 실제 모델 + 명함 관리 + 작성함
 .\scripts\run_desktop_chat.ps1            # 실제 모델 CLI 대화
 ```
 
-사용하는 환경변수는 `HJP_MODEL_DIR`, `HJP_GEMMA_MODEL`, `HJP_EMBED_MODEL_DIR`, `HJP_PYTHON`, `HJP_DESKTOP_DB`, `HJP_DESKTOP_JAVA_HOME`입니다. 자세한 내용은 [`docs/노트북_라이브시연_2026-11-03.txt`](docs/노트북_라이브시연_2026-11-03.txt)에 있습니다.
+사용하는 환경변수는 `HJP_MODEL_DIR`, `HJP_GEMMA_MODEL`, `HJP_EMBED_MODEL_DIR`, `HJP_PYTHON`, `HJP_DESKTOP_DB`, `HJP_DESKTOP_JAVA_HOME`입니다. 자세한 내용은 [`docs/노트북_시연_안내.md`](docs/노트북_시연_안내.md)에 있습니다.
 
 ### 8-4. 평가
 
