@@ -301,11 +301,13 @@ Human AI Studio Festival 2026에서 우수상을 받았습니다.
 | `agent-local-gateway/` | 모델 없이 도구를 고르는 규칙 게이트웨이, 공용 시스템 프롬프트 |
 | `desktop/` | 노트북 러너: CLI와 브라우저 시연 (JVM + Python) |
 | `device-evidence/` | 실기기 평가 기록 형식 |
-| `scripts/` | 데이터 빌드, 임베딩 사전 계산, 평가, 설치·시연 실행 스크립트 |
+| `scripts/` | 데이터 빌드, 임베딩 사전 계산, 평가, 설치·시연 실행기<br>(파일별 설명: [`scripts/README.md`](scripts/README.md)) |
 | `data/` | 합성 명함 데이터(평가 기준 `cards_eval1000.json`)와 사전 계산 벡터 |
+| `bench/` | 동결한 검색 시험지 `hjp_search_v1.json` (317문항) |
+| `eval/` | 노트북 러너의 실제 모델 회귀 케이스 (검사 스크립트가 읽음) |
 | `benchmark_final50_v3/` | 멀티턴 고정 챌린지 셋과 채점 스크립트 |
 | `tools/` | KIE ONNX 변환·검증, 에이전트 평가셋 |
-| `docs/` | 성능 지표, 검색 구조, 통합 인수인계, 시연 안내, README 그림 |
+| `docs/` | 성능 지표, 검색 구조, 모델 준비, 시연·실기기 안내, README 그림 |
 
 ---
 
@@ -337,21 +339,30 @@ python scripts/check_apk_payload.py        # 필수 모델 해시 · 네이티�
 .\gradlew.bat test :app:testDebugUnitTest :tool-android-intents:testDebugUnitTest
 ```
 
-### 8-3. 노트북 브라우저 데모
+### 8-3. 실기기 설치
+
+arm64 Android 기기에 USB로 설치합니다. 스크립트는 모델 해시를 확인하고 APK를 설치한 뒤 계측 테스트 4개를 실행합니다. 절차는 [`docs/실기기_테스트.md`](docs/실기기_테스트.md)에 있습니다.
+
+```powershell
+.\scripts\install_real_device_debug.ps1                   # 빌드 → 설치 → 모델 전송 → 계측 테스트
+.\scripts\install_real_device_debug.ps1 -RunMultiturn165  # 멀티턴 165 시나리오 앱 재생까지
+```
+
+### 8-4. 노트북 브라우저 데모
 
 Gemma 4 E2B `.litertlm` 파일, EmbeddingGemma ONNX 변환본, Java 21, Python LiteRT-LM을 따로 준비해야 합니다. 실행기는 필수 파일을 먼저 검사하고, 빠진 파일이 있으면 멈춥니다. 브라우저 주소는 `http://127.0.0.1:8765`입니다.
 
 ```powershell
-.\scripts\run_laptop_demo.cmd          # 환경 검사 → 시연용 DB 분리 → 브라우저 실행
+.\scripts\run_laptop_demo.cmd             # 환경 검사 → 시연용 DB 분리 → 브라우저 실행 (더블클릭 가능)
 .\scripts\run_desktop_web.ps1 -Browser    # 실제 모델 + 명함 관리 + 작성함
 .\scripts\run_desktop_chat.ps1            # 실제 모델 CLI 대화
 ```
 
 사용하는 환경변수는 `HJP_MODEL_DIR`, `HJP_GEMMA_MODEL`, `HJP_EMBED_MODEL_DIR`, `HJP_PYTHON`, `HJP_DESKTOP_DB`, `HJP_DESKTOP_JAVA_HOME`입니다. 자세한 내용은 [`docs/노트북_시연_안내.md`](docs/노트북_시연_안내.md)에 있습니다.
 
-### 8-4. 평가
+### 8-5. 평가
 
-검색 평가는 `models/embeddinggemma-300m`(Git 제외)과 sentence-transformers가 필요합니다. 멀티턴 평가는 `scripts/hybrid_server.py` 서버를 먼저 띄워야 합니다.
+검색 평가는 `models/embeddinggemma-300m`(Git 제외)과 sentence-transformers가 필요하고, 동결 시험지 `bench/hjp_search_v1.json`을 읽습니다. 멀티턴 평가는 `scripts/hybrid_server.py` 서버를 먼저 띄워야 합니다.
 
 ```bash
 python scripts/eval_search.py       # 검색 평가 (LLM 미사용)
