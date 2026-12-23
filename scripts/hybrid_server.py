@@ -1084,8 +1084,8 @@ def resolve_query(question: str, focus):
     return q, True
 
 
-# HJP_TEST_CARDS=data/cards_test50.json 처럼 지정하면 5000장 대신 소규모 통제 데이터셋을 쓴다.
-# (이름 근사중복이 적어 멀티턴/키워드 테스트 노이즈가 줄어듦 — scripts/generate_test50.py 참고)
+# HJP_TEST_CARDS=data/cards_test.json 처럼 지정하면 기본 셋 대신 소규모 통제 데이터셋을 쓴다.
+# (이름 근사중복이 적어 멀티턴/키워드 테스트 노이즈가 줄어듦)
 TEST_CARDS_PATH = os.environ.get("HJP_TEST_CARDS")
 
 print("[hybrid] 카드/벡터/모델 로딩 중… (EmbeddingGemma 1.2GB — 30초~1분 걸릴 수 있음)")

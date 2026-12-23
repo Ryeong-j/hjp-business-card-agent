@@ -9,7 +9,7 @@
     (실측: S2·S3 를 넣자 183 -> 282 질의가 됐고 R@5 0.930 -> 0.951 이 됐다.
      성능이 오른 게 아니라 시험지가 바뀐 것이다)
 
-멀티턴은 `build_bench.py` 로 찍고 `run_bench.py` 가 동결본만 읽는다. 검색도 같게 맞춘다.
+시험지를 찍는 도구(이 파일)와 채점기(`eval_search.py`)를 나눠, 채점기는 동결본만 읽는다.
 시험지를 바꾸려면 **버전을 올려 다시 찍는다** — 그러면 변경이 기록에 남는다.
 
     python scripts/build_search_bench.py --out bench/hjp_search_v1.json
