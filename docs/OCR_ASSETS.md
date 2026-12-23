@@ -81,7 +81,7 @@ train 360/val 40 재분할, MiniLM-L12-H384 + 15클래스 분류 헤드다.
 **재학습이 아니라 변환만** 한다.
 
 ```bash
-python kie_export_classifier.py   # best.pt -> fp32(470.9MB) -> int8(113MB) + labels
+python tools/kie/kie_export_classifier.py <best.pt 경로>   # best.pt -> fp32(470.9MB) -> int8(113MB) + labels
 ```
 
 핵심 절차 (`OCR/kie/export_onnx.py` 와 동일):

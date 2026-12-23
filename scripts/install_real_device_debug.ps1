@@ -15,7 +15,8 @@ $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-$env:ANDROID_HOME = "C:\Users\babie\AppData\Local\Android\Sdk"
+# SDK 위치: 이미 지정한 ANDROID_HOME 을 쓰고, 없으면 Android Studio 기본 설치 위치를 쓴다.
+if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA "Android\Sdk" }
 $adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
 
 # Windows PowerShell 5.1 turns native stderr (including adb's successful push

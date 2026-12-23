@@ -3,15 +3,20 @@
 OCR/kie/export_onnx.py 의 export_classifier() 와 같은 절차다. 다른 점은 베이스
 가중치를 내려받지 않고 config 만으로 아키텍처를 세운 뒤 체크포인트로 전부 덮어쓴다는 것
 (어차피 201개 텐서를 전량 로드하므로 결과는 같고, 470MB 다운로드가 빠진다).
+
+사용법: python tools/kie/kie_export_classifier.py [best.pt 경로]
+체크포인트 경로는 첫 인자 > 환경변수 HJP_KIE_CKPT > ~/Downloads/best (1).pt 순서로 정한다.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
 import torch
 from transformers import AutoConfig, AutoModelForSequenceClassification
 
-CKPT = Path(r"C:\Users\babie\Downloads\best (1).pt")
+CKPT = Path(sys.argv[1] if len(sys.argv) > 1
+            else os.environ.get("HJP_KIE_CKPT") or Path.home() / "Downloads" / "best (1).pt")
 OUT = Path(__file__).resolve().parent / "kie_out"
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 MAX_LEN = 48
